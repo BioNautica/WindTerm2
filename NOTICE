@@ -1,13 +1,39 @@
-This project includes code derived from:
+WindTerm2
+Copyright (C) 2026 BioNautica Limited
 
-WindTerm
+WindTerm2 continues WindTerm, which is no longer maintained upstream:
+https://github.com/kingToolbox/WindTerm
 
-Copyright (c) kingToolbox
+WindTerm code (c) kingToolbox is Apache-2.0. Apache-2.0 is compatible with
+GPL-3.0, so it is distributed here under GPL-3.0 with the original notices
+kept. See LICENSE for the license text.
 
-The original project is licensed under the Apache License, Version 2.0.
+Vendored libraries
 
-The original copyright notices and applicable license terms are preserved.
+The WindTerm2 changes to libssh and Onigmo are GPL-3.0; the upstream parts keep
+their licenses:
 
-Original source: https://github.com/kingToolbox/WindTerm
+  libssh 0.9.5    LGPL-2.1 or later (src/third_party/libssh/COPYING).
+                  Section 3 of the LGPL-2.1 allows using GPL v2 or later, so the
+                  modified library is GPL-3.0 here.
+  Onigmo 5.13.5   BSD-2-Clause (src/third_party/onigmo/COPYING). Modified
+                  versions may be redistributed under other terms.
 
-This project is distributed under the GNU General Public License v3.0 (GPL-3.0), subject to the applicable licensing terms of the original components.
+The rest of src/third_party keeps its own license and is compatible with
+GPL-3.0: Qt 5.15.2 (LGPL-3.0), zlib 1.2.11, zstd 1.5.2 (BSD-3-Clause),
+jsoncpp 1.9.6 and winpty 0.4.3 (MIT).
+
+OpenSSL 1.1.1m is the exception. It uses the OpenSSL and SSLeay licenses, which
+are incompatible with the GPL, so the exception below applies to code linked
+with it.
+
+OpenSSL linking exception
+
+In addition, as a special exception, the copyright holders of WindTerm2 give you
+permission to link the code of WindTerm2 with the OpenSSL library (or with
+modified versions of OpenSSL that use the same license as OpenSSL), and
+distribute linked combinations including the two. You must obey the GNU General
+Public License in all respects for all of the code used other than OpenSSL. If
+you modify this file, you may extend this exception to your version of the file,
+but you are not obligated to do so. If you do not wish to do so, delete this
+exception statement from your version.

@@ -1,6 +1,6 @@
-**Important: WindTerm is a partial open source project, and the source will be gradually opened.**
+**Important: WindTerm2 is a partial open source project, and the source will be gradually opened.**
 
-**All released source codes (except thirdparty directory) are provided under the terms of Apache-2.0 license.**
+**All released source codes (except third_party directory) are provided under the terms of GPL-3.0 license.**
 
 # Components
 

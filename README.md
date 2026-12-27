@@ -1,11 +1,13 @@
 # WindTerm2
 A Quicker and better SSH/Telnet/Serial/Shell/Sftp client for DevOps.
 
-_Hello WindTerm :rose:, hello world!
+_WindTerm2 continues the [WindTerm](https://github.com/kingToolbox/WindTerm) project._
 
 # License
 This project is licensed under GPL-3.0.  
 See the `LICENSE` and `NOTICE` files for details.
+
+The changes made here to the vendored `libssh` and `Onigmo` sources are also GPL-3.0; third-party code keeps its own license. See `NOTICE` for details.
 
 # Introduction
 
@@ -13,11 +15,11 @@ See [Intro Videos](https://kingtoolbox.github.io)
 
 # Download
 
-**Linux binary**, **MacOS binary** and **Windows binary**: https://github.com/kingToolbox/WindTerm/releases
+**Linux binary**, **MacOS binary** and **Windows binary**: https://github.com/BioNautica/WindTerm2/releases
 
 # Source Code
 
-WindTerm is a **partial** open source project, and the source will be gradually opened.
+WindTerm2 is a **partial** open source project, and the source will be gradually opened.
 
 Open source code includes, but is not limited to, the classes that can be used independently, such as functional, algorithms, gui widgets, etc., as well as functional libraries, such as network, protocols, etc., as well as all types that require open source according to the license.
 
@@ -25,9 +27,9 @@ Open source code includes, but is not limited to, the classes that can be used i
 
 Any issues and feature requests are welcome.
 
-Please click [issues](https://github.com/kingToolbox/WindTerm/issues) to commit an issue or a feature request.
+Please click [issues](https://github.com/BioNautica/WindTerm2/issues) to commit an issue or a feature request.
 
-Please click [Discussion](https://github.com/kingToolbox/WindTerm/discussions) to discuss anything about SSH, SFtp, Shell(Linux shell, Windows cmd and powershell), Telnet, Serial and WindTerm.
+Please click [Discussion](https://github.com/BioNautica/WindTerm2/discussions) to discuss anything about SSH, SFtp, Shell(Linux shell, Windows cmd and powershell), Telnet, Serial and WindTerm2.
 
 # Screenshots
 
