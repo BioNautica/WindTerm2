@@ -13,3 +13,6 @@
 [submodule "src/third_party/zlib"]
 	path = src/third_party/zlib
 	url = https://github.com/madler/zlib.git
+[submodule "src/third_party/qt"]
+	path = src/third_party/qt
+	url = https://github.com/qt/qt5.git
