@@ -16,3 +16,15 @@
 [submodule "src/third_party/qt"]
 	path = src/third_party/qt
 	url = https://github.com/qt/qt5.git
+[submodule "src/third_party/clink"]
+	path = src/third_party/clink
+	url = https://github.com/chrisant996/clink
+[submodule "src/third_party/gsudo"]
+	path = src/third_party/gsudo
+	url = https://github.com/gerardog/gsudo
+[submodule "src/third_party/lrzsz"]
+	path = src/third_party/lrzsz
+	url = https://github.com/UweOhse/lrzsz-0.12
+[submodule "src/third_party/vcxsrv"]
+	path = src/third_party/vcxsrv
+	url = https://github.com/marchaesen/vcxsrv
