@@ -21,7 +21,8 @@ their licenses:
 
 The rest of src/third_party keeps its own license and is compatible with
 GPL-3.0: Qt 5.15.2 (LGPL-3.0), zlib 1.2.11, zstd 1.5.2 (BSD-3-Clause),
-jsoncpp 1.9.6 and winpty 0.4.3 (MIT).
+jsoncpp 1.9.6, winpty 0.4.3 and gsudo v1.2.0 (MIT), clink v1.3.15 (GPL-3.0),
+lrzsz 0.12.20 (GPL-2.0 or later) and vcxsrv 1.20.14.0 (GPL-3.0).
 
 OpenSSL 1.1.1m is the exception. It uses the OpenSSL and SSLeay licenses, which
 are incompatible with the GPL, so the exception below applies to code linked
