@@ -1,0 +1,15 @@
+[submodule "src/third_party/zstd"]
+	path = src/third_party/zstd
+	url = https://github.com/facebook/zstd.git
+[submodule "src/third_party/jsoncpp"]
+	path = src/third_party/jsoncpp
+	url = https://github.com/open-source-parsers/jsoncpp.git
+[submodule "src/third_party/winpty"]
+	path = src/third_party/winpty
+	url = https://github.com/rprichard/winpty.git
+[submodule "src/third_party/openssl"]
+	path = src/third_party/openssl
+	url = https://github.com/openssl/openssl.git
+[submodule "src/third_party/zlib"]
+	path = src/third_party/zlib
+	url = https://github.com/madler/zlib.git
