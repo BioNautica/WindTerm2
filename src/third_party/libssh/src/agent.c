@@ -33,7 +33,6 @@
  *    the agent returns the signed data
  */
 
-#ifndef _WIN32
 
 #include "config.h"
 
@@ -46,9 +45,6 @@
 #include <unistd.h>
 #endif
 
-#include <netinet/in.h>
-#include <arpa/inet.h>
-
 #include "libssh/agent.h"
 #include "libssh/priv.h"
 #include "libssh/socket.h"
@@ -58,11 +54,61 @@
 #include "libssh/pki.h"
 #include "libssh/bytearray.h"
 
+#ifndef _WIN32
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#else
+#include <Windows.h>
+#include <winbase.h>
+#endif
+
+#define AGENT_MSG_MAXLEN 256 * 1024
+
+#ifdef _WIN32
+static const char *session_agent_ident(struct ssh_session_struct *session)
+{
+    const char *ident;
+
+    if (session->agent == NULL || session->agent->ident == NULL) {
+        return "ssh-agent";
+    }
+
+    ident = (const char *)ssh_buffer_get(session->agent->ident);
+    if (ident == NULL) {
+        return "ssh-agent";
+    }
+
+    return ident;
+}
+
+#define AGENT_PIPE_NAME "\\\\.\\pipe\\openssh-ssh-agent"
+
+static HANDLE open_ssh_agent_pipe(void)
+{
+    HANDLE pipe;
+    int i;
+
+    for (i = 3; i > 0; i--) {
+        pipe = CreateFileA(AGENT_PIPE_NAME,
+                           GENERIC_READ | GENERIC_WRITE,
+                           0, NULL, OPEN_EXISTING, 0, NULL);
+        if (pipe != INVALID_HANDLE_VALUE ||
+            GetLastError() == ERROR_FILE_NOT_FOUND) {
+            break;
+        }
+        Sleep(0x64u);
+    }
+
+    return pipe;
+}
+#endif
+
 /* macro to check for "agent failure" message */
 #define agent_failed(x) \
   (((x) == SSH_AGENT_FAILURE) || ((x) == SSH_COM_AGENT2_FAILURE) || \
    ((x) == SSH2_AGENT_FAILURE))
 
+#ifndef _WIN32
 static size_t atomicio(struct ssh_agent_struct *agent, void *buf, size_t n, int do_read) {
   char *b = buf;
   size_t pos = 0;
@@ -122,6 +168,7 @@ static size_t atomicio(struct ssh_agent_struct *agent, void *buf, size_t n, int 
       return pos;
     }
 }
+#endif
 
 ssh_agent ssh_agent_new(struct ssh_session_struct *session) {
   ssh_agent agent = NULL;
@@ -133,12 +180,16 @@ ssh_agent ssh_agent_new(struct ssh_session_struct *session) {
   ZERO_STRUCTP(agent);
 
   agent->count = 0;
+
+#ifndef _WIN32
   agent->sock = ssh_socket_new(session);
   if (agent->sock == NULL) {
     SAFE_FREE(agent);
     return NULL;
   }
   agent->channel = NULL;
+#endif
+
   return agent;
 }
 
@@ -165,6 +216,7 @@ int ssh_set_agent_channel(ssh_session session, ssh_channel channel){
   return SSH_OK;
 }
 
+#ifndef _WIN32
 /** @brief sets the SSH agent socket.
  * The SSH agent will be used to authenticate this client using
  * the given socket to communicate with the ssh-agent. The caller
@@ -192,20 +244,24 @@ void ssh_agent_close(struct ssh_agent_struct *agent) {
 
   ssh_socket_close(agent->sock);
 }
+#endif
 
 void ssh_agent_free(ssh_agent agent) {
   if (agent) {
     if (agent->ident) {
       SSH_BUFFER_FREE(agent->ident);
     }
+#ifndef _WIN32
     if (agent->sock) {
       ssh_agent_close(agent);
       ssh_socket_free(agent->sock);
     }
+#endif
     SAFE_FREE(agent);
   }
 }
 
+#ifndef _WIN32
 static int agent_connect(ssh_session session) {
   const char *auth_sock = NULL;
 
@@ -227,6 +283,7 @@ static int agent_connect(ssh_session session) {
 
   return -1;
 }
+#endif
 
 #if 0
 static int agent_decode_reply(struct ssh_session_struct *session, int type) {
@@ -247,6 +304,8 @@ static int agent_decode_reply(struct ssh_session_struct *session, int type) {
   return -1;
 }
 #endif
+
+#ifndef _WIN32
 
 static int agent_talk(struct ssh_session_struct *session,
     struct ssh_buffer_struct *request, struct ssh_buffer_struct *reply) {
@@ -280,7 +339,7 @@ static int agent_talk(struct ssh_session_struct *session,
   }
 
   len = PULL_BE_U32(payload, 0);
-  if (len > 256 * 1024) {
+  if (len > AGENT_MSG_MAXLEN) {
     ssh_set_error(session, SSH_FATAL,
         "Authentication response too long: %u", len);
     return -1;
@@ -306,6 +365,152 @@ static int agent_talk(struct ssh_session_struct *session,
 
   return 0;
 }
+
+#else
+
+#define AGENT_COPYDATA_ID 0x804e50ba;
+
+static int agent_talk(struct ssh_session_struct *session,
+    struct ssh_buffer_struct *request, struct ssh_buffer_struct *reply) {
+  const char *ident = session_agent_ident(session);
+
+  if (_stricmp(ident, "ssh-agent") != 0) {
+    uint8_t msg[AGENT_MSG_MAXLEN + sizeof(uint32_t)];
+    int rc = 0;
+    HANDLE pipe;
+    uint32_t req_len = ssh_buffer_get_len(request);
+    uint32_t reply_len = 0;
+    DWORD written = 0;
+    DWORD avail;
+
+    pipe = open_ssh_agent_pipe();
+    if (pipe == INVALID_HANDLE_VALUE) {
+      ssh_set_error(session, SSH_FATAL,
+          "Failed to open ssh-agent pipe: %u", GetLastError());
+      return -1;
+    }
+
+    PUSH_BE_U32(msg, 0, req_len);
+    memcpy(msg + sizeof(uint32_t), ssh_buffer_get(request), req_len);
+
+    while (written < sizeof(uint32_t) + req_len) {
+      DWORD written_now = 0;
+      if (WriteFile(pipe, msg + written,
+                    sizeof(uint32_t) + req_len - written,
+                    &written_now, NULL) == 0 || written_now == 0) {
+        ssh_set_error(session, SSH_FATAL,
+            "ssh-agent returned an error");
+        CloseHandle(pipe);
+        return -1;
+      }
+      written += written_now;
+    }
+
+    while (1) {
+      DWORD read_now = 0;
+      if (ReadFile(pipe, msg + reply_len,
+                   AGENT_MSG_MAXLEN - reply_len, &read_now,
+                   NULL) == 0) {
+        ssh_set_error(session, SSH_FATAL,
+            "ssh-agent returned an error");
+        CloseHandle(pipe);
+        return -1;
+      }
+      reply_len += read_now;
+      if (PeekNamedPipe(pipe, NULL, 0, NULL, &avail, NULL) == 0) {
+        ssh_set_error(session, SSH_FATAL,
+            "ssh-agent returned an error");
+        CloseHandle(pipe);
+        return -1;
+      }
+      if (avail == 0) {
+        reply_len = PULL_BE_U32(msg, 0);
+        if (reply_len > AGENT_MSG_MAXLEN) {
+          ssh_set_error(session, SSH_FATAL,
+              "Authentication response too long: %u", reply_len);
+          CloseHandle(pipe);
+          return -1;
+        }
+        SSH_LOG(SSH_LOG_TRACE, "Response length: %u", reply_len);
+        rc = ssh_buffer_add_data(reply,
+            msg + sizeof(uint32_t), reply_len);
+        CloseHandle(pipe);
+        if (rc < 0) {
+          SSH_LOG(SSH_LOG_WARN, "Not enough space");
+          return -1;
+        }
+        return 0;
+      }
+    }
+  }
+
+  SSH_LOG(SSH_LOG_TRACE, "Request length: %u",
+      ssh_buffer_get_len(request));
+  HWND hwnd = FindWindow("Pageant", "Pageant");
+  if (hwnd == NULL) {
+    ssh_set_error(session, SSH_FATAL,
+        "Pageant message window not found: %u", GetLastError());
+    return -1;
+  }
+
+  char map_name[39];
+  sprintf(map_name, "libssh_agent_%08x_%016zx",
+      GetCurrentProcessId(), (size_t)session->agent);
+
+  HANDLE hmap = CreateFileMapping(NULL, NULL, PAGE_READWRITE,
+      0, AGENT_MSG_MAXLEN + sizeof(uint32_t), map_name);
+  if (hmap == NULL) {
+    ssh_set_error(session, SSH_FATAL,
+        "Failed to create file mapping: %u", GetLastError());
+    return -1;
+  }
+
+  char *buf = MapViewOfFile(hmap, FILE_MAP_ALL_ACCESS, 0, 0, 0);
+  if (buf == NULL) {
+    ssh_set_error(session, SSH_FATAL,
+        "Failed to map the file mapping into memory: %u", GetLastError());
+    CloseHandle(hmap);
+    return -1;
+  }
+
+  uint32_t len = ssh_buffer_get_len(request);
+  SSH_LOG(SSH_LOG_TRACE, "Request length: %u", len);
+  PUSH_BE_U32(buf, 0, len);
+  memcpy(buf + sizeof(uint32_t), ssh_buffer_get(request), len);
+
+  COPYDATASTRUCT data;
+  data.dwData = AGENT_COPYDATA_ID;
+  data.cbData = strlen(map_name) + 1;
+  data.lpData = map_name;
+  if (SendMessage(hwnd, WM_COPYDATA, 0, (LPARAM)&data) < 0) {
+    ssh_set_error(session, SSH_FATAL, "Pageant returned an error");
+    UnmapViewOfFile(buf);
+    CloseHandle(hmap);
+    return -1;
+  }
+
+  len = PULL_BE_U32(buf, 0);
+  if (len > AGENT_MSG_MAXLEN) {
+    ssh_set_error(session, SSH_FATAL,
+        "Authentication response too long: %u", len);
+    UnmapViewOfFile(buf);
+    CloseHandle(hmap);
+    return -1;
+  }
+  SSH_LOG(SSH_LOG_TRACE, "Response length: %u", len);
+
+  int rc = ssh_buffer_add_data(reply, buf + sizeof(uint32_t), len);
+  UnmapViewOfFile(buf);
+  CloseHandle(hmap);
+  if (rc < 0) {
+    SSH_LOG(SSH_LOG_WARN, "Not enough space");
+    return -1;
+  }
+
+  return 0;
+}
+
+#endif
 
 uint32_t ssh_agent_get_ident_count(struct ssh_session_struct *session)
 {
@@ -459,6 +664,7 @@ int ssh_agent_is_running(ssh_session session) {
     return 0;
   }
 
+#ifndef _WIN32
   if (ssh_socket_is_open(session->agent->sock)) {
     return 1;
   } else {
@@ -470,6 +676,24 @@ int ssh_agent_is_running(ssh_session session) {
   }
 
   return 0;
+#else
+  const char *ident;
+  HANDLE pipe;
+
+  ident = session_agent_ident(session);
+
+  if (_stricmp(ident, "ssh-agent") == 0) {
+    pipe = open_ssh_agent_pipe();
+    if (pipe != INVALID_HANDLE_VALUE) {
+      CloseHandle(pipe);
+      return 1;
+    }
+  } else if (_stricmp(ident, "pageant") == 0) {
+    return FindWindowA("Pageant", "Pageant") != NULL;
+  }
+
+  return 0;
+#endif
 }
 
 ssh_string ssh_agent_sign_data(ssh_session session,
@@ -591,4 +815,61 @@ ssh_string ssh_agent_sign_data(ssh_session session,
     return sig_blob;
 }
 
-#endif /* _WIN32 */
+int ssh_agent_talk_channel(ssh_session session, ssh_channel channel,
+                           const void *data, uint32_t len)
+{
+    struct ssh_buffer_struct *request;
+    struct ssh_buffer_struct *reply;
+    uint32_t reply_len;
+    int rc;
+
+    if (session == NULL || channel == NULL || data == NULL || len < 4) {
+        ssh_set_error_invalid(session);
+        return -1;
+    }
+
+    request = ssh_buffer_new();
+    if (request == NULL) {
+        ssh_set_error_oom(session);
+        return -1;
+    }
+
+    rc = ssh_buffer_add_data(request, (const char *)data + 4, len - 4);
+    if (rc < 0) {
+        ssh_set_error_oom(session);
+        SSH_BUFFER_FREE(request);
+        return -1;
+    }
+
+    reply = ssh_buffer_new();
+    if (reply == NULL) {
+        ssh_set_error_oom(session);
+        SSH_BUFFER_FREE(request);
+        return -1;
+    }
+
+    rc = agent_talk(session, request, reply);
+    SSH_BUFFER_FREE(request);
+    if (rc < 0) {
+        SSH_BUFFER_FREE(reply);
+        return -1;
+    }
+
+    reply_len = htonl(ssh_buffer_get_len(reply));
+    rc = ssh_buffer_prepend_data(reply, &reply_len, sizeof(uint32_t));
+    if (rc < 0) {
+        ssh_set_error_oom(session);
+        SSH_BUFFER_FREE(reply);
+        return -1;
+    }
+
+    rc = ssh_channel_write(channel, ssh_buffer_get(reply),
+                           ssh_buffer_get_len(reply));
+    SSH_BUFFER_FREE(reply);
+    if (rc < 0) {
+        return -1;
+    }
+
+    return (int)len;
+}
+

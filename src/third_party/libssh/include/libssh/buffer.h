@@ -35,6 +35,10 @@ int ssh_buffer_add_u32(ssh_buffer buffer, uint32_t data);
 int ssh_buffer_add_u64(ssh_buffer buffer, uint64_t data);
 
 int ssh_buffer_validate_length(struct ssh_buffer_struct *buffer, size_t len);
+LIBSSH_API int ssh_buffer_load_data(struct ssh_buffer_struct *buffer,
+                                    const void **data,
+                                    uint32_t len,
+                                    size_t alloc);
 
 void *ssh_buffer_allocate(struct ssh_buffer_struct *buffer, uint32_t len);
 int ssh_buffer_allocate_size(struct ssh_buffer_struct *buffer, uint32_t len);
