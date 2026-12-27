@@ -1,13 +1,11 @@
-# WindTerm
+# WindTerm2
 A Quicker and better SSH/Telnet/Serial/Shell/Sftp client for DevOps.
 
-_Hello WindTerm :rose:, hello world!_
-
-**We're just beginning! If you want a high performance text editor, you can try [WindEdit](https://www.github.com/kingToolbox/WindEdit/).**
+_Hello WindTerm :rose:, hello world!
 
 # License
-**Completely FREE for commercial and non-commercial use without limitations.**
-**All released source codes (except thirdparty directory) are provided under the terms of Apache-2.0 license.**
+This project is licensed under GPL-3.0.  
+See the `LICENSE` and `NOTICE` files for details.
 
 # Introduction
 
