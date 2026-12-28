@@ -53,12 +53,12 @@ Requires Windows x64 and Python 3.11+ on `PATH`. From the repository root, run:
 .\make.cmd setup
 ```
 
-`setup` downloads the toolchain to `.toolchain/`, runs a C++ 17 check, and configures VS Code IntelliSense.
+`setup` downloads the toolchain to `.toolchain/`, runs a C++17 check, and configures VS Code IntelliSense.
 
 | Command | Action |
 | --- | --- |
 | `.\make.cmd toolchain` | Install MSVC 19.29.30147, Windows SDK 10.0.19041.0, CMake 3.29.8 and Ninja 1.12.1 locally. |
-| `.\make.cmd check` | Compile, link and run a C++ 17 test. |
+| `.\make.cmd check` | Compile, link and run a C++17 test. |
 | `.\make.cmd vscode` | Refresh the IntelliSense profile. |
 | `.\make.cmd shell` | Open a command prompt with the toolchain on `PATH`. |
 
