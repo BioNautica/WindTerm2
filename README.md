@@ -17,6 +17,20 @@ See the `LICENSE` and `NOTICE` files for details.
 
 The changes made here to the vendored `libssh` and `Onigmo` sources are also GPL-3.0; third-party code keeps its own license. See `NOTICE` for details.
 
+# Contributing
+
+Contributions are welcome! Before submitting a contribution, please read our [CONTRIBUTING.md](CONTRIBUTING.md) and make sure you understand and comply with the project's contribution requirements.
+
+**Please note the following mandatory requirements:**
+
+- **Language:** English is required for all project-related communications, including Issues, Pull Requests, Discussions, and commit messages. Exceptions apply to files that inherently require other languages, such as localization and internationalization resources.
+- **DCO:** Every commit, including every commit in a Pull Request, must include a valid DCO sign-off.
+- **Commit Signing:** Every commit must be cryptographically signed using GPG or SSH and display the exact **Verified** status on GitHub.
+
+These requirements apply to all contributors, including maintainers. Pull Requests containing commits that do not satisfy these requirements will not be merged.
+
+For detailed requirements and instructions, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 # Introduction
 
 See [Intro Videos](https://kingtoolbox.github.io)
