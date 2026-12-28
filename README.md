@@ -1,4 +1,12 @@
 # WindTerm2
+
+> [!WARNING]
+> **Older dependencies may contain security vulnerabilities.**
+>
+> WindTerm2 is currently in the program analysis and source code transcription phase. To compare our work with the official WindTerm release under analysis, we use the same dependency versions as that release. Some of these versions may be outdated and contain known vulnerabilities. We plan to update these dependencies in future releases.
+>
+> **Report security concerns privately to [security@bionautica.org](mailto:security@bionautica.org).** Do not post them in GitHub Issues or Discussions. See our [security policy](SECURITY.md).
+
 A Quicker and better SSH/Telnet/Serial/Shell/Sftp client for DevOps.
 
 _WindTerm2 continues the [WindTerm](https://github.com/kingToolbox/WindTerm) project._
@@ -25,11 +33,11 @@ Open source code includes, but is not limited to, the classes that can be used i
 
 # Issues and feature requests
 
-Any issues and feature requests are welcome.
+For security concerns or suspected vulnerabilities, follow our [security policy](SECURITY.md) and email [security@bionautica.org](mailto:security@bionautica.org) privately.
 
-Please click [issues](https://github.com/BioNautica/WindTerm2/issues) to commit an issue or a feature request.
+Use [Issues](https://github.com/BioNautica/WindTerm2/issues) for non-security bugs and feature requests.
 
-Please click [Discussion](https://github.com/BioNautica/WindTerm2/discussions) to discuss anything about SSH, SFtp, Shell(Linux shell, Windows cmd and powershell), Telnet, Serial and WindTerm2.
+Use [Discussions](https://github.com/BioNautica/WindTerm2/discussions) for general questions about WindTerm2, SSH, SFTP, shells, Telnet, and serial connections.
 
 # Screenshots
 
