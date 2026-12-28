@@ -45,6 +45,25 @@ WindTerm2 is a **partial** open source project, and the source will be gradually
 
 Open source code includes, but is not limited to, the classes that can be used independently, such as functional, algorithms, gui widgets, etc., as well as functional libraries, such as network, protocols, etc., as well as all types that require open source according to the license.
 
+# Windows development setup
+
+Requires Windows x64 and Python 3.11+ on `PATH`. From the repository root, run:
+
+```powershell
+.\make.cmd setup
+```
+
+`setup` downloads the toolchain to `.toolchain/`, runs a C++ 17 check, and configures VS Code IntelliSense.
+
+| Command | Action |
+| --- | --- |
+| `.\make.cmd toolchain` | Install MSVC 19.29.30147, Windows SDK 10.0.19041.0, CMake 3.29.8 and Ninja 1.12.1 locally. |
+| `.\make.cmd check` | Compile, link and run a C++ 17 test. |
+| `.\make.cmd vscode` | Refresh the IntelliSense profile. |
+| `.\make.cmd shell` | Open a command prompt with the toolchain on `PATH`. |
+
+In VS Code, install `ms-vscode.cpptools` and select WindTerm2 Portable x64.
+
 # Issues and feature requests
 
 For security concerns or suspected vulnerabilities, follow our [security policy](SECURITY.md) and email [security@bionautica.org](mailto:security@bionautica.org) privately.

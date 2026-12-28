@@ -1,0 +1,10 @@
+.vscode/
+.vs/
+/.toolchain/
+/build/
+/out/
+/cmake-build-*/
+/CMakeUserPresets.json
+/compile_commands.json
+/src/third_party/libssh/compile_commands.json
+__pycache__/
