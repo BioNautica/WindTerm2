@@ -1,0 +1,74 @@
+name: DCO Check
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  dco:
+    name: DCO
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check DCO sign-offs
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          echo "Checking DCO sign-offs for all Pull Request commits..."
+
+          mapfile -t COMMITS < <(git rev-list "${BASE_SHA}..${HEAD_SHA}")
+
+          if [ "${#COMMITS[@]}" -eq 0 ]; then
+            echo "::error::No commits found in the Pull Request."
+            exit 1
+          fi
+
+          FAILED=0
+
+          for COMMIT in "${COMMITS[@]}"; do
+            SHORT_SHA=$(git rev-parse --short "$COMMIT")
+            AUTHOR_NAME=$(git show -s --format='%an' "$COMMIT")
+            AUTHOR_EMAIL=$(git show -s --format='%ae' "$COMMIT")
+            MESSAGE=$(git show -s --format='%B' "$COMMIT")
+
+            EXPECTED="Signed-off-by: ${AUTHOR_NAME} <${AUTHOR_EMAIL}>"
+
+            TRAILERS=$(printf '%s\n' "$MESSAGE" | git interpret-trailers --parse)
+
+            if ! printf '%s\n' "$TRAILERS" | grep -Fqx -- "$EXPECTED"; then
+              echo "::error::DCO sign-off missing or invalid: ${SHORT_SHA}"
+              echo "Expected: ${EXPECTED}"
+              FAILED=1
+            else
+              echo "PASS: ${SHORT_SHA} - ${AUTHOR_NAME}"
+            fi
+          done
+
+          if [ "$FAILED" -ne 0 ]; then
+            echo ""
+            echo "::error::DCO verification failed."
+            echo "Every commit must contain a valid Signed-off-by trailer matching its author."
+            exit 1
+          fi
+
+          echo ""
+          echo "All commits have valid DCO sign-offs."
