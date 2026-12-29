@@ -1361,42 +1361,4 @@ int _ssh_buffer_unpack(struct ssh_buffer_struct *buffer,
     return rc;
 }
 
-/**
- * @brief Load data into a buffer, replacing its contents when possible.
- *
- * @param[in] buffer The buffer to load data into.
- * @param[in] data   Pointer to a pointer holding the data to load. On success,
- *                   this (optionally pre-allocated) buffer is adopted as the
- *                   new buffer storage and the caller's pointer is replaced by
- *                   the previous storage.
- * @param[in] len    Length of the data to load.
- * @param[in] alloc  Allocation size the caller's data was allocated for.
- *
- * @returns The number of bytes loaded (len) on success, -1 on error.
- */
-int ssh_buffer_load_data(struct ssh_buffer_struct *buffer,
-                         const void **data, uint32_t len, size_t alloc)
-{
-    if (buffer == NULL || data == NULL || (*data) == NULL) {
-        return -1;
-    }
-
-    if (buffer->used + len < len) {
-        return -1;
-    }
-
-    if (buffer->used == buffer->pos && buffer->allocated == alloc) {
-        const void *old = buffer->data;
-        buffer->data = (uint8_t *)*data;
-        buffer->used = len;
-        *data = old;
-        return (int)len;
-    }
-
-    if (ssh_buffer_add_data(buffer, *data, len) < 0) {
-        return -1;
-    }
-    return (int)len;
-}
-
 /** @} */

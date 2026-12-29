@@ -571,8 +571,6 @@ int ssh_connect(ssh_session session)
     session->socket_callbacks.exception = ssh_socket_exception_callback;
     session->socket_callbacks.userdata = session;
 
-    ssh_socket_set_external_callbacks(session->socket, &session->socket_external_callbacks);
-
     if (session->opts.fd != SSH_INVALID_SOCKET) {
         session->session_state = SSH_SESSION_STATE_SOCKET_CONNECTED;
         ssh_socket_set_fd(session->socket, session->opts.fd);
@@ -583,17 +581,10 @@ int ssh_connect(ssh_session session)
                 session->opts.ProxyCommand);
 #endif
     } else {
-		if (session->opts.proxy_host != NULL) {
-          ret = ssh_socket_connect(session->socket,
-                                   session->opts.proxy_host,
-                                   session->opts.proxy_port > 0 ? session->opts.proxy_port : 22,
-                                   session->opts.bindaddr);
-		} else {
-          ret = ssh_socket_connect(session->socket,
-                                   session->opts.host,
-                                   session->opts.port > 0 ? session->opts.port : 22,
-                                   session->opts.bindaddr);
-		}
+        ret = ssh_socket_connect(session->socket,
+                                 session->opts.host,
+                                 session->opts.port > 0 ? session->opts.port : 22,
+                                 session->opts.bindaddr);
     }
     if (ret == SSH_ERROR) {
         return SSH_ERROR;
@@ -730,6 +721,7 @@ error:
   }
   session->opts.fd = SSH_INVALID_SOCKET;
   session->session_state=SSH_SESSION_STATE_DISCONNECTED;
+  session->pending_call_state = SSH_PENDING_CALL_NONE;
 
   while ((it=ssh_list_get_iterator(session->channels)) != NULL) {
     ssh_channel_do_free(ssh_iterator_value(ssh_channel,it));
@@ -779,7 +771,7 @@ error:
 }
 
 const char *ssh_copyright(void) {
-    return SSH_STRINGIFY(LIBSSH_VERSION) " (c) 2003-2019 "
+    return SSH_STRINGIFY(LIBSSH_VERSION) " (c) 2003-2021 "
            "Aris Adamantiadis, Andreas Schneider "
            "and libssh contributors. "
            "Distributed under the LGPL, please refer to COPYING "

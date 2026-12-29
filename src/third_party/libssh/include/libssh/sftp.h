@@ -547,50 +547,6 @@ LIBSSH_API int sftp_async_read_begin(sftp_file file, uint32_t len);
  */
 LIBSSH_API int sftp_async_read(sftp_file file, void *data, uint32_t len, uint32_t id);
 
-/* --- Non-blocking async SFTP API --- */
-
-LIBSSH_API int sftp_async_close(sftp_session sftp, sftp_file file, uint32_t id);
-LIBSSH_API uint32_t sftp_async_close_begin(sftp_file file);
-
-LIBSSH_API int sftp_async_closedir(sftp_dir dir, uint32_t id);
-LIBSSH_API uint32_t sftp_async_closedir_begin(sftp_dir dir);
-
-LIBSSH_API int sftp_async_mkdir(sftp_session sftp, const char *path, uint32_t id);
-LIBSSH_API uint32_t sftp_async_mkdir_begin(sftp_session sftp, const char *path, mode_t mode);
-
-LIBSSH_API sftp_file sftp_async_open(sftp_session sftp, const char *path, uint32_t access_type,
-    uint32_t id);
-LIBSSH_API uint32_t sftp_async_open_begin(sftp_session sftp, const char *path, uint32_t access_type,
-    mode_t mode);
-
-LIBSSH_API sftp_dir sftp_async_opendir(sftp_session sftp, const char *path, uint32_t id);
-LIBSSH_API uint32_t sftp_async_opendir_begin(sftp_session sftp, const char *path);
-
-LIBSSH_API sftp_attributes sftp_async_readdir(sftp_session sftp, sftp_dir dir, uint32_t id);
-LIBSSH_API uint32_t sftp_async_readdir_begin(sftp_session sftp, sftp_dir dir);
-
-LIBSSH_API int sftp_async_rmdir(sftp_session sftp, uint32_t id);
-LIBSSH_API uint32_t sftp_async_rmdir_begin(sftp_session sftp, const char *path);
-
-LIBSSH_API int sftp_async_setstat(sftp_session sftp, uint32_t id);
-LIBSSH_API uint32_t sftp_async_setstat_begin(sftp_session sftp, const char *path,
-    const sftp_attributes attr);
-
-LIBSSH_API int sftp_async_unlink(sftp_session sftp, uint32_t id);
-LIBSSH_API uint32_t sftp_async_unlink_begin(sftp_session sftp, const char *path);
-
-LIBSSH_API int sftp_async_write(sftp_file file, uint32_t count, uint32_t id);
-LIBSSH_API uint32_t sftp_async_write_begin(sftp_file file, const void *data, uint32_t count);
-
-struct sftp_limits_struct;
-typedef struct sftp_limits_struct *sftp_limits_t;
-
-LIBSSH_API sftp_session sftp_new2(ssh_session session);
-LIBSSH_API int sftp_init2(sftp_session sftp, ssh_channel channel);
-
-LIBSSH_API void *sftp_limits(sftp_session sftp);
-LIBSSH_API void sftp_limits_free(void *limits);
-
 /**
  * @brief Write to a file using an opened sftp file handle.
  *

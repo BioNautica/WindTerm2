@@ -64,7 +64,7 @@ static int hash_hostname(const char *name,
     }
 
     hmac_update(mac_ctx, name, strlen(name));
-    hmac_final(mac_ctx, *hash, hash_size, SSH_HMAC_SHA1);
+    hmac_final(mac_ctx, *hash, hash_size);
 
     return SSH_OK;
 }
@@ -372,6 +372,7 @@ struct ssh_list *ssh_known_hosts_get_algorithms(ssh_session session)
 
     list = ssh_list_new();
     if (list == NULL) {
+        ssh_set_error_oom(session);
         SAFE_FREE(host_port);
         return NULL;
     }

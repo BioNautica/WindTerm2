@@ -71,14 +71,13 @@
 #define SSH_AGENT_RSA_SHA2_512                   0x04
 
 struct ssh_agent_struct {
-#ifndef _WIN32
   struct ssh_socket_struct *sock;
-#endif
   ssh_buffer ident;
   unsigned int count;
   ssh_channel channel;
 };
 
+#ifndef _WIN32
 /* agent.c */
 /**
  * @brief Create a new ssh agent structure.
@@ -86,11 +85,6 @@ struct ssh_agent_struct {
  * @return An allocated ssh agent structure or NULL on error.
  */
 struct ssh_agent_struct *ssh_agent_new(struct ssh_session_struct *session);
-
-LIBSSH_API int ssh_agent_talk_channel(struct ssh_session_struct *session,
-                                      struct ssh_channel_struct *channel,
-                                      const void *data,
-                                      uint32_t len);
 
 void ssh_agent_close(struct ssh_agent_struct *agent);
 
@@ -108,7 +102,7 @@ void ssh_agent_free(struct ssh_agent_struct *agent);
  *
  * @return 1 if it is running, 0 if not.
  */
-LIBSSH_API int ssh_agent_is_running(struct ssh_session_struct *session);
+int ssh_agent_is_running(struct ssh_session_struct *session);
 
 uint32_t ssh_agent_get_ident_count(struct ssh_session_struct *session);
 
@@ -121,5 +115,6 @@ ssh_key ssh_agent_get_first_ident(struct ssh_session_struct *session,
 ssh_string ssh_agent_sign_data(ssh_session session,
                                const ssh_key pubkey,
                                struct ssh_buffer_struct *data);
+#endif
 
 #endif /* __AGENT_H */
