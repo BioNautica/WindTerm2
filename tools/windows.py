@@ -8,26 +8,56 @@ import subprocess
 import sys
 import time
 import zipfile
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Self, TypeAlias, TypedDict
 
-from packages import ROOT, SDK, TOOLS, VC, install, packages
+import qt
+from packages import QT_VC, ROOT, SDK, TOOLS, VC, Package, install, packages
 
 MSVC_BIN = VC / 'bin/Hostx64/x64'
 SDK_ROOT = TOOLS / 'sdk/c'
 SDK_BIN = SDK_ROOT / 'bin' / SDK / 'x64'
 CMAKE_BIN = TOOLS / 'cmake-3.29.8-windows-x86_64/bin'
 NINJA_BIN = TOOLS / 'ninja'
-BIN_DIRS = [MSVC_BIN, SDK_BIN, CMAKE_BIN, NINJA_BIN]
-INCLUDE_DIRS = [VC / 'include'] + [
+BIN_DIRS: list[Path] = [MSVC_BIN, SDK_BIN, CMAKE_BIN, NINJA_BIN]
+INCLUDE_DIRS: list[Path] = [VC / 'include'] + [
     SDK_ROOT / 'Include' / SDK / name
     for name in ('ucrt', 'um', 'shared', 'winrt')
 ]
-LIB_DIRS = [VC / 'lib/x64', SDK_ROOT / 'um/x64', SDK_ROOT / 'ucrt/x64']
+LIB_DIRS: list[Path] = [
+    VC / 'lib/x64', SDK_ROOT / 'um/x64', SDK_ROOT / 'ucrt/x64',
+]
+RestoreMode: TypeAlias = Callable[[], int]
 
 
-def enable_vt():
-    """Enable virtual terminal output and return a mode reset function."""
+class IntelliSenseProfile(TypedDict):
+    """Fields supplied for a portable VS Code C++ configuration."""
+
+    name: str
+    compilerPath: str
+    windowsSdkVersion: str
+    intelliSenseMode: str
+    cStandard: str
+    cppStandard: str
+    includePath: list[str]
+    defines: list[str]
+
+
+class CppProperties(TypedDict):
+    """Managed fields in c_cpp_properties.json."""
+
+    version: int
+    configurations: list[IntelliSenseProfile]
+
+
+def enable_vt() -> RestoreMode | None:
+    """Enable virtual terminal output when supported.
+
+    Returns:
+        A mode reset function, or None for a plain stream.
+    """
     if not sys.stdout.isatty() or os.environ.get('TERM') == 'dumb':
         return None
     import ctypes
@@ -47,7 +77,22 @@ def enable_vt():
 class Progress:
     """Reserve the last console row for overall progress."""
 
-    def __init__(self, total):
+    total: int
+    step: int
+    restore: RestoreMode | None
+    last_update: float
+    size: os.terminal_size | None
+    active: bool
+
+    def __init__(self: Self, total: int) -> None:
+        """Store the step count and prepare terminal output.
+
+        Args:
+            total: Number of steps used for the progress bar.
+
+        Returns:
+            None.
+        """
         self.total = total
         self.step = 0
         self.restore = enable_vt()
@@ -55,10 +100,23 @@ class Progress:
         self.size = None
         self.active = False
 
-    def reset_margins(self, row):
+    def reset_margins(self: Self, row: int) -> None:
+        """Clear the footer row and reset the scroll margins.
+
+        Args:
+            row: Terminal row used for the footer.
+
+        Returns:
+            None.
+        """
         print(f'\0337\033[{row};1H\033[2K\033[r\0338', end='', flush=True)
 
-    def layout(self):
+    def layout(self: Self) -> os.terminal_size:
+        """Reserve the last terminal row for the footer.
+
+        Returns:
+            The current terminal size.
+        """
         size = os.get_terminal_size(sys.stdout.fileno())
         if self.size != size:
             if self.size:
@@ -68,23 +126,43 @@ class Progress:
             print(f'\n\033[A\0337\033[1;{size.lines - 1}r\0338', end='')
         return size
 
-    def footer(self, fraction):
+    def footer(self: Self, fraction: float) -> None:
+        """Draw the overall progress bar.
+
+        Args:
+            fraction: Completed part of the current step.
+
+        Returns:
+            None.
+        """
         percent = int(100 * (self.step + fraction) / self.total)
         if self.step < self.total:
             percent = min(percent, 99)
         label = f'Progress: [{percent:3d}%]'
-        width = self.size.columns - len(label) - 3
+        size = self.size
+        if size is None:
+            return
+        width = size.columns - len(label) - 3
         if width > 0:
             if 'NO_COLOR' not in os.environ:
                 label = f'\033[30;42m{label}\033[0m'
             bar = ('#' * (width * percent // 100)).ljust(width, '.')
             line = f'{label} [{bar}]'
         else:
-            line = f'{percent}%'[:self.size.columns]
-        output = f'\0337\033[{self.size.lines};1H\033[2K{line}\0338'
+            line = f'{percent}%'[:size.columns]
+        output = f'\0337\033[{size.lines};1H\033[2K{line}\0338'
         print(output, end='', flush=True)
 
-    def log(self, message, fraction=0):
+    def log(self: Self, message: str, fraction: float = 0) -> None:
+        """Print one log line above the footer.
+
+        Args:
+            message: Text to print.
+            fraction: Completed part of the current step.
+
+        Returns:
+            None.
+        """
         if self.restore:
             self.layout()
             if self.active:
@@ -94,7 +172,27 @@ class Progress:
         if self.restore:
             self.footer(fraction)
 
-    def item(self, action, name, detail, fraction, *, done=False):
+    def item(
+        self: Self,
+        action: str,
+        name: str,
+        detail: str,
+        fraction: float,
+        *,
+        done: bool = False,
+    ) -> None:
+        """Update one package line and redraw the footer.
+
+        Args:
+            action: Verb such as Get or Unpack.
+            name: Package name.
+            detail: Byte or file counter shown next to the name.
+            fraction: Completed part of the current step.
+            done: Whether the line is final.
+
+        Returns:
+            None.
+        """
         prefix = f'[{self.step + 1:2d}/{self.total}] {action}: '
         if not self.restore:
             if done or not detail:
@@ -116,7 +214,12 @@ class Progress:
         self.active = not done
         self.footer(fraction)
 
-    def close(self):
+    def close(self: Self) -> None:
+        """Restore the terminal and keep the final progress line.
+
+        Returns:
+            None.
+        """
         if not self.restore:
             return
         try:
@@ -129,11 +232,25 @@ class Progress:
         finally:
             self.restore()
 
-    def run(self, *args, cwd=ROOT):
+    def run(self: Self, *args: str | Path, cwd: str | Path = ROOT) -> None:
+        """Run a command and forward its output to the log.
+
+        Args:
+            args: Command and arguments.
+            cwd: Working directory for the command.
+
+        Returns:
+            None.
+        """
         with subprocess.Popen(
-            args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, errors='replace',
+            args,
+            cwd=cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors='replace',
         ) as process:
+            assert process.stdout is not None
             for line in process.stdout:
                 if line.strip():
                     self.log(line.rstrip())
@@ -141,9 +258,18 @@ class Progress:
                 raise subprocess.CalledProcessError(process.returncode, args)
 
 
-def require_toolchain():
-    executables = [
+Job: TypeAlias = Callable[[Progress], None]
+
+
+def require_toolchain() -> None:
+    """Check that every toolchain component exists.
+
+    Returns:
+        None.
+    """
+    executables: list[Path] = [
         MSVC_BIN / 'cl.exe', MSVC_BIN / 'link.exe', MSVC_BIN / 'nmake.exe',
+        MSVC_BIN / 'lib.exe', SDK_BIN / 'fxc.exe', SDK_BIN / 'mt.exe',
         SDK_BIN / 'rc.exe', CMAKE_BIN / 'cmake.exe', NINJA_BIN / 'ninja.exe',
     ]
     for path in INCLUDE_DIRS + LIB_DIRS + BIN_DIRS + executables:
@@ -153,7 +279,15 @@ def require_toolchain():
             )
 
 
-def activate(progress):
+def activate(progress: Progress) -> None:
+    """Put the portable toolchain on PATH, INCLUDE and LIB.
+
+    Args:
+        progress: Progress reporter used for log lines.
+
+    Returns:
+        None.
+    """
     progress.log('Setting up MSVC x64 and Windows SDK ' + SDK)
     require_toolchain()
     for flag in (
@@ -172,35 +306,103 @@ def activate(progress):
     progress.run(NINJA_BIN / 'ninja.exe', '--version')
 
 
-def configure_vscode(progress):
+def activate_shell(progress: Progress) -> None:
+    """Activate the toolchain and the built Qt prefix.
+
+    Args:
+        progress: Progress reporter used for log lines.
+
+    Returns:
+        None.
+    """
+    activate(progress)
+    qt.require_sdk(ROOT / qt.PREFIX)
+    qt.activate()
+    progress.run(ROOT / qt.PREFIX / 'bin/qmake.exe', '-v')
+
+
+def configure_vscode(progress: Progress) -> None:
+    """Write the IntelliSense profile for the portable tools.
+
+    Args:
+        progress: Progress reporter used for log lines.
+
+    Returns:
+        None.
+    """
     progress.log('Configuring VS Code C/C++ IntelliSense')
     folder = ROOT / '.vscode'
     folder.mkdir(exist_ok=True)
     file = folder / 'c_cpp_properties.json'
 
-    def workspace(path):
+    def workspace(path: Path) -> str:
+        """Return a path as a VS Code workspace variable.
+
+        Args:
+            path: Absolute path inside the repository.
+
+        Returns:
+            The path written with ${workspaceFolder}.
+        """
         return '${workspaceFolder}/' + path.relative_to(ROOT).as_posix()
 
-    includes = [ROOT / 'src', ROOT / 'src/Utility', *INCLUDE_DIRS]
-    profile = {
-        'name': 'WindTerm2 Portable x64',
-        'compilerPath': workspace(MSVC_BIN / 'cl.exe'),
-        'windowsSdkVersion': SDK,
-        'intelliSenseMode': 'windows-msvc-x64',
-        'cStandard': 'c17',
-        'cppStandard': 'c++17',
-        'includePath': [workspace(path) for path in includes],
-        'defines': ['UNICODE', '_UNICODE', 'NOMINMAX', '_WIN32_WINNT=0x0A00'],
+    defines: list[str] = [
+        'UNICODE', '_UNICODE', 'NOMINMAX', '_WIN32_WINNT=0x0A00',
+    ]
+    prefix = ROOT / qt.PREFIX
+    qt.require_sdk(prefix)
+    qt_includes: list[Path] = [
+        prefix / 'include', prefix / 'mkspecs/win32-msvc',
+    ]
+    defines.append('QT_NO_DEBUG')
+    for name in qt.LIBRARIES:
+        module = prefix / 'include' / ('Qt' + name)
+        qt_includes.append(module)
+        defines.append(f'QT_{name.upper()}_LIB')
+        private = module / '5.15.2'
+        if (private / module.name).is_dir():
+            qt_includes.extend([private, private / module.name])
+    profiles: list[IntelliSenseProfile] = []
+    for name, vc in (('WindTerm2 Portable x64', VC),
+                     ('Qt 5.15.2 Portable x64', QT_VC)):
+        compiler = vc / 'bin/Hostx64/x64/cl.exe'
+        if not compiler.is_file():
+            raise ValueError(f'Missing {compiler}. Run .\\make.cmd setup.')
+        paths: list[Path]
+        if vc == QT_VC:
+            paths = [
+                ROOT / qt.SOURCE / module / 'src' for module in qt.MODULES
+            ]
+            paths.extend([
+                TOOLS / 'qt-deps/openssl-OpenSSL_1_1_1g/include',
+                TOOLS / 'qt-deps/Vulkan-Headers-1.2.189/include',
+            ])
+        else:
+            paths = [ROOT / 'src', ROOT / 'src/Utility']
+        paths.extend([vc / 'include', *INCLUDE_DIRS[1:], *qt_includes])
+        profiles.append({
+            'name': name,
+            'compilerPath': workspace(compiler),
+            'windowsSdkVersion': SDK,
+            'intelliSenseMode': 'windows-msvc-x64',
+            'cStandard': 'c17',
+            'cppStandard': 'c++17',
+            'includePath': [workspace(path) for path in paths],
+            'defines': defines,
+        })
+    properties: CppProperties = {
+        'version': 4,
+        'configurations': [],
     }
-    properties = {'version': 4, 'configurations': []}
     if file.exists():
         try:
             properties = json.loads(file.read_text(encoding='utf-8-sig'))
         except json.JSONDecodeError:
             alternative = folder / 'windterm2-portable.json'
-            properties['configurations'].append(profile)
+            properties['configurations'].extend(profiles)
             alternative.write_text(
-                json.dumps(properties, indent=4), encoding='utf-8'
+                json.dumps(properties, indent=4),
+                encoding='utf-8',
             )
             raise ValueError(
                 f'Existing JSONC preserved. Merge {alternative} manually.'
@@ -208,19 +410,29 @@ def configure_vscode(progress):
         backup = file.with_suffix('.json.bak')
         if not backup.exists():
             shutil.copy2(file, backup)
-    others = [
+    managed: set[str] = {profile['name'] for profile in profiles}
+    others: list[IntelliSenseProfile] = [
         config for config in properties['configurations']
-        if config['name'] != profile['name']
+        if config['name'] not in managed
     ]
-    properties['configurations'] = [profile, *others]
+    properties['configurations'] = [*profiles, *others]
     file.write_text(json.dumps(properties, indent=4) + '\n', encoding='utf-8')
     extensions = folder / 'extensions.json'
     if not extensions.exists():
         extensions.write_text('{"recommendations": ["ms-vscode.cpptools"]}\n')
-    progress.log('Configured: ' + profile['name'], 0.9)
+    for profile in profiles:
+        progress.log('Configured: ' + profile['name'], 0.9)
 
 
-def check_toolchain(progress):
+def check_toolchain(progress: Progress) -> None:
+    """Compile, link and run a C++17 check.
+
+    Args:
+        progress: Progress reporter used for log lines.
+
+    Returns:
+        None.
+    """
     progress.log('Checking C++17, Windows headers and x64 linking')
     with TemporaryDirectory(prefix='windterm2-check-') as directory:
         build = Path(directory)
@@ -233,30 +445,144 @@ def check_toolchain(progress):
             '}\n'
         )
         progress.run(
-            MSVC_BIN / 'cl.exe', '/nologo', '/EHsc', '/std:c++17', '/MD',
-            'check.cpp', cwd=build,
+            MSVC_BIN / 'cl.exe',
+            '/nologo',
+            '/EHsc',
+            '/std:c++17',
+            '/MD',
+            'check.cpp',
+            cwd=build,
         )
         progress.run(build / 'check.exe', cwd=build)
     progress.log('Passed: compiled, linked and ran check.exe', 0.95)
 
 
-def main():
+def checkout(
+    progress: Progress,
+    repo: Path,
+    paths: Sequence[str],
+    *,
+    recursive: bool = False,
+) -> None:
+    """Check out the pinned submodule paths of one repository.
+
+    Args:
+        progress: Progress reporter used for log lines.
+        repo: Repository containing the submodules.
+        paths: Submodule paths to check out.
+        recursive: Whether nested submodules are included.
+
+    Returns:
+        None.
+    """
+    git: list[str] = [
+        'git', '-c', 'core.autocrlf=false', '-c', 'core.longpaths=true',
+        '-c', 'submodule.recurse=false', '-c', 'fetch.recurseSubmodules=false',
+        'submodule',
+    ]
+    selection: list[str] = ['--recursive'] if recursive else []
+    selection.extend(['--', *paths])
+    progress.run(
+        *git,
+        'update',
+        '--init',
+        '--checkout',
+        '--depth',
+        '1',
+        '--jobs',
+        '6',
+        *selection,
+        cwd=repo,
+    )
+    status: list[str] = subprocess.check_output(
+        [*git, 'status', *selection],
+        cwd=repo,
+        text=True,
+    ).splitlines()
+    for line in status:
+        if not line.startswith(' '):
+            raise ValueError(f'Submodule revision mismatch: {line}')
+        progress.log(line.strip())
+    if len(status) < len(paths):
+        raise ValueError(f'Missing submodule in {repo}')
+
+
+def checkout_qt(progress: Progress) -> None:
+    """Check out the Qt supermodule and its five modules.
+
+    Args:
+        progress: Progress reporter used for log lines.
+
+    Returns:
+        None.
+    """
+    progress.log('Checking out Qt 5.15.2')
+    checkout(progress, ROOT, [qt.SOURCE.as_posix()])
+    checkout(progress, ROOT / qt.SOURCE, qt.MODULES)
+
+
+def checkout_submodules(progress: Progress) -> None:
+    """Check out every pinned dependency except Qt.
+
+    Args:
+        progress: Progress reporter used for log lines.
+
+    Returns:
+        None.
+    """
+    progress.log('Checking out pinned dependencies')
+    entries = subprocess.check_output(
+        ['git', 'ls-files', '--stage', '-z'],
+        cwd=ROOT,
+        encoding='utf-8',
+    )
+    paths: list[str] = [
+        entry.split('\t', 1)[1] for entry in entries.split('\0')
+        if entry.startswith('160000 ')
+    ]
+    paths.remove(qt.SOURCE.as_posix())
+    if paths:
+        checkout(progress, ROOT, paths, recursive=True)
+    checkout_qt(progress)
+
+
+def main() -> None:
+    """Run the requested action.
+
+    Returns:
+        None.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        'action', choices=['toolchain', 'setup', 'vscode', 'check', 'shell'],
-        nargs='?', default='setup',
+        'action',
+        choices=['toolchain', 'setup', 'vscode', 'check', 'shell', 'qt',
+                 'submodules'],
+        nargs='?',
+        default='setup',
     )
     action = parser.parse_args().action
     if os.name != 'nt':
         raise SystemExit('Run this setup on Windows x64.')
-    items = list(packages()) if action in ('setup', 'toolchain') else []
-    jobs = {
-        'setup': [activate, check_toolchain, configure_vscode],
+    items: list[Package] = []
+    if action in ('setup', 'toolchain'):
+        items.extend(packages())
+    if action in ('setup', 'toolchain', 'qt'):
+        items += qt.BUILD_TOOLS
+    if action == 'qt':
+        require_toolchain()
+    qt_jobs: list[Job] = [
+        checkout_qt, qt.check_tools, qt.build, qt.check, configure_vscode,
+    ]
+    actions: dict[str, list[Job]] = {
+        'setup': [activate, check_toolchain, *qt_jobs],
         'toolchain': [activate],
-        'check': [activate, check_toolchain],
+        'submodules': [checkout_submodules],
+        'qt': [activate, *qt_jobs],
+        'check': [activate, check_toolchain, qt.check_tools, qt.check],
         'vscode': [configure_vscode],
-        'shell': [activate],
-    }[action]
+        'shell': [activate_shell],
+    }
+    jobs: list[Job] = actions[action]
     if action == 'vscode':
         require_toolchain()
     progress = Progress(len(items) + len(jobs))

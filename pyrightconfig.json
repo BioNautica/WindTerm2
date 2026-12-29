@@ -1,0 +1,7 @@
+{
+    "include": ["tools", "tests/py"],
+    "extraPaths": ["tools"],
+    "pythonVersion": "3.11",
+    "pythonPlatform": "Windows",
+    "reportDeprecated": "error"
+}

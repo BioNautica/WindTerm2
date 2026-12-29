@@ -1,8 +1,8 @@
 """Compare two binaries after masking build metadata.
 
 The masked fields are PE timestamps, the debug directory, the Rich header and
-absolute build paths. Everything else, including code and resource data, is
-compared byte for byte.
+absolute build paths. Certificate tables and MSVC anonymous namespace IDs
+are compared by default and can be excluded explicitly.
 """
 
 import argparse
@@ -12,11 +12,43 @@ import re
 import struct
 import sys
 from pathlib import Path
+from typing import NotRequired, TypeAlias, TypedDict
 
-PATH_PATTERN = re.compile(rb'(?:[A-Za-z]:[\\/]|\\\\[^\\/]|//)[ -~]{1,240}')
+Buffer: TypeAlias = bytes | bytearray
+Directory: TypeAlias = tuple[bytes, int, int, int]
+Section: TypeAlias = tuple[str, int, int, bytes]
+PATH_PATTERN: re.Pattern[bytes] = re.compile(
+    rb'(?:[A-Za-z]:[\\/]|\\\\[^\\/]|//)[ -~]{1,240}'
+)
 
 
-def mask_paths(data):
+class SectionDiff(TypedDict):
+    """Size and byte differences for a single PE section."""
+
+    section: str
+    size_left: int
+    size_right: int
+    differing: int
+
+
+class Comparison(TypedDict):
+    """Binary comparison result and optional section breakdown."""
+
+    left: str
+    right: str
+    sha256_left: str
+    sha256_right: str
+    raw_equal: bool
+    size_left: int
+    size_right: int
+    masked_equal: bool
+    masked_differing: int
+    first_differences: list[str]
+    masked_fields: list[str]
+    sections: NotRequired[list[SectionDiff]]
+
+
+def mask_paths(data: Buffer) -> bytearray:
     """Replace absolute build paths with zeros.
 
     Args:
@@ -32,7 +64,7 @@ def mask_paths(data):
     return masked
 
 
-def pe_offsets(data):
+def pe_offsets(data: Buffer) -> int | None:
     """Return the PE header offset.
 
     Args:
@@ -43,17 +75,192 @@ def pe_offsets(data):
     """
     if len(data) < 0x40 or data[:2] != b'MZ':
         return None
-    pe = struct.unpack_from('<I', data, 0x3C)[0]
+    pe: int = struct.unpack_from('<I', data, 0x3C)[0]
     if data[pe:pe + 4] != b'PE\0\0':
         return None
     return pe
 
 
-def mask_pe(data):
+def mask_rich(data: bytearray, pe: int, table_end: int) -> bool:
+    """Normalize an encoded Rich block and its padding in place.
+
+    Args:
+        data: Mutable PE bytes.
+        pe: Offset of the PE signature.
+        table_end: First byte after the section table.
+
+    Returns:
+        Whether a Rich block was identified.
+    """
+    rich = data.rfind(b'Rich', 64, pe)
+    if rich < 80 or rich + 8 > pe or any(data[rich + 8:pe]):
+        return False
+    key = struct.unpack_from('<I', data, rich + 4)[0]
+    marker = struct.pack('<IIII', 0x536E6144 ^ key, key, key, key)
+    start = data.rfind(marker, 64, rich)
+    if start < 0 or (rich - start) % 8 or table_end > len(data):
+        return False
+    # Keep section offsets fixed when Rich padding changes.
+    headers = data[pe:table_end]
+    data[start:table_end] = headers + bytes(pe - start)
+    struct.pack_into('<I', data, 60, start)
+    return True
+
+
+def mask_certificate(data: bytearray, entry: int, end: int) -> bool:
+    """Exclude a bounded WIN_CERTIFICATE table from the comparison.
+
+    Args:
+        data: Mutable PE bytes.
+        entry: Security directory entry offset.
+        end: End of the headers and section data.
+
+    Returns:
+        Whether the file contained a recognized certificate table.
+    """
+    start, size = struct.unpack_from('<II', data, entry)
+    limit = start + size
+    if start < end or start % 8 or size < 8 or limit > len(data):
+        return False
+    pos = start
+    while pos < limit:
+        if limit - pos < 8:
+            return False
+        length, version, kind = struct.unpack_from('<IHH', data, pos)
+        if length <= 8 or version != 0x200 or kind != 2:
+            return False
+        pos += (length + 7) & ~7
+    if pos != limit:
+        return False
+    data[entry:entry + 8] = bytes(8)
+    del data[start:limit]
+    return True
+
+
+def referenced_types(
+    section: memoryview,
+    rva: int,
+    base: int,
+    pointer: struct.Struct,
+) -> set[int]:
+    """Follow MSVC vftable locators to validated type descriptor RVAs.
+
+    Args:
+        section: Raw read-only section bytes.
+        rva: Start of this section in the image.
+        base: Preferred image base.
+        pointer: Struct for a native pointer.
+
+    Returns:
+        A set of descriptor RVAs confirmed by the first base class record.
+    """
+    # PE32+ uses image-relative RTTI links; PE32 uses absolute addresses.
+    relative = pointer.size == 8
+    origin = rva if relative else base + rva
+    size = 24 if relative else 20
+    limit = len(section) - len(section) % pointer.size
+    found: set[int] = set()
+    for (address,) in pointer.iter_unpack(section[:limit]):
+        pos = address - base - rva
+        if pos < 0 or pos % 4 or pos + size > limit:
+            continue
+        fields: tuple[int, int, int, int, int] = struct.unpack_from(
+            '<5I',
+            section,
+            pos,
+        )
+        signature, _, _, desc, hierarchy = fields
+        if signature != int(relative):
+            continue
+        if relative:
+            self_rva = struct.unpack_from('<I', section, pos + 20)[0]
+            if self_rva != pos + rva:
+                continue
+        pos = hierarchy - origin
+        if pos < 0 or pos % 4 or pos + 16 > limit:
+            continue
+        version, _, count, array = struct.unpack_from('<4I', section, pos)
+        pos = array - origin
+        if version or not count or pos < 0 or pos % 4:
+            continue
+        if pos + 4 * count > limit:
+            continue
+        pos = struct.unpack_from('<I', section, pos)[0] - origin
+        if pos < 0 or pos % 4 or pos + 24 > limit:
+            continue
+        if struct.unpack_from('<I', section, pos)[0] == desc:
+            found.add(desc if relative else desc - base)
+    return found
+
+
+def canonicalize_rtti(
+    data: bytearray,
+    directories: list[Directory],
+    optional: int,
+    magic: int,
+) -> bool:
+    """Renumber MSVC anonymous namespace IDs in type descriptors in place.
+
+    Args:
+        data: Mutable PE bytes.
+        directories: Section names, RVAs, raw sizes and file offsets.
+        optional: Start of the optional header.
+        magic: Optional header magic for the image architecture.
+
+    Returns:
+        Whether any anonymous namespace IDs were found.
+    """
+    if magic == 0x20B:
+        pointer = struct.Struct('<Q')
+        base = pointer.unpack_from(data, optional + 24)[0]
+    elif magic == 0x10B:
+        pointer = struct.Struct('<I')
+        base = pointer.unpack_from(data, optional + 28)[0]
+    else:
+        return False
+    tables: list[range] = []
+    verified: set[int] = set()
+    for name, rva, size, raw in directories:
+        if name == b'.rdata' and raw + size <= len(data):
+            tables.append(range(base + rva, base + rva + size))
+            section = memoryview(data)[raw:raw + size]
+            verified.update(referenced_types(section, rva, base, pointer))
+    ids: dict[bytes, int] = {}
+    types: re.Pattern[bytes] = re.compile(rb'\.\?A[UV][!-~]+?@@\x00')
+    namespace: re.Pattern[bytes] = re.compile(rb'@\?A0x([0-9a-f]{8})(?=@)')
+    for name, rva, size, raw in directories:
+        if name != b'.data':
+            continue
+        for match in types.finditer(data, raw, raw + size):
+            # TypeDescriptor consists of a vftable pointer, spare and name.
+            start = match.start() - 2 * pointer.size
+            if start < raw or start % pointer.size:
+                continue
+            if rva + start - raw not in verified:
+                continue
+            if pointer.unpack_from(data, start + pointer.size)[0]:
+                continue
+            vftable = pointer.unpack_from(data, start)[0]
+            if not any(vftable in table for table in tables):
+                continue
+            for token in namespace.finditer(data, match.start(), match.end()):
+                ordinal = ids.setdefault(bytes(token[1]), len(ids))
+                data[token.start(1):token.end(1)] = b'%08x' % ordinal
+    return bool(ids)
+
+
+def mask_pe(
+    data: Buffer,
+    *,
+    ignore_signature: bool = False,
+    normalize_rtti: bool = False,
+) -> tuple[Buffer, list[str]]:
     """Zero PE timestamps, checksum, debug data and Rich header.
 
     Args:
         data: Binary content to mask.
+        ignore_signature: Exclude the embedded Authenticode certificate table.
+        normalize_rtti: Renumber anonymous namespace IDs in MSVC RTTI.
 
     Returns:
         A tuple of the masked bytearray and the names of masked fields.
@@ -62,7 +269,7 @@ def mask_pe(data):
     if pe is None:
         return data, []
     masked = bytearray(data)
-    notes = []
+    notes: list[str] = []
 
     struct.pack_into('<I', masked, pe + 8, 0)
     notes.append('timestamp')
@@ -75,16 +282,22 @@ def mask_pe(data):
     count = struct.unpack_from('<H', masked, pe + 6)[0]
     optional_size = struct.unpack_from('<H', masked, pe + 20)[0]
     table = optional + optional_size
-    directories = []
+    table_end = table + 40 * count
+    end = max(table_end, struct.unpack_from('<I', data, optional + 60)[0])
+    directories: list[Directory] = []
     for index in range(count):
         entry = table + index * 40
         name = bytes(masked[entry:entry + 8]).rstrip(b'\0')
-        fields = struct.unpack_from('<IIII', masked, entry + 8)
-        virtual_size, virtual_address, raw_size, raw_pointer = fields
-        size = max(raw_size, virtual_size)
-        directories.append((name, virtual_address, size, raw_pointer))
+        fields: tuple[int, int, int, int] = struct.unpack_from(
+            '<IIII',
+            masked,
+            entry + 8,
+        )
+        _, virtual_address, raw_size, raw_pointer = fields
+        end = max(end, raw_pointer + raw_size)
+        directories.append((name, virtual_address, raw_size, raw_pointer))
 
-    def to_offset(rva, length=1):
+    def to_offset(rva: int, length: int = 1) -> int | None:
         """Map an RVA to a file offset.
 
         Args:
@@ -95,8 +308,7 @@ def mask_pe(data):
             The file offset, or None when no section covers the range.
         """
         for _, address, span, raw in directories:
-            if address <= rva < address + max(span, 1):
-                del length
+            if address <= rva and rva + length <= address + span:
                 return raw + (rva - address)
         return None
 
@@ -109,47 +321,64 @@ def mask_pe(data):
                 entry = base + offset
                 struct.pack_into('<I', masked, entry + 4, 0)
                 fields = struct.unpack_from('<IIII', masked, entry + 12)
-                type_, size, address, pointer = fields
-                del type_
-                if pointer == 0:
-                    pointer = to_offset(address, size)
+                _, size, address, raw = fields
+                pointer = raw or to_offset(address, size)
                 if not pointer or not size:
                     continue
                 notes.append('debug')
                 masked[pointer:pointer + size] = b'\0' * size
 
-    rich = bytes(masked).find(b'Rich', pe)
-    if rich > 0:
-        dans = bytes(masked).rfind(b'DanS', pe, rich)
-        if dans > 0:
-            masked[dans:rich + 8] = b'\0' * (rich + 8 - dans)
-            notes.append('rich')
+    if normalize_rtti and canonicalize_rtti(
+        masked,
+        directories,
+        optional,
+        magic,
+    ):
+        notes.append('anonymous-rtti')
+    cert = debug_entry - 16
+    if (ignore_signature and cert + 8 <= table
+            and mask_certificate(masked, cert, end)):
+        notes.append('signature')
+    if mask_rich(masked, pe, table_end):
+        notes.append('rich')
 
     return masked, notes
 
 
-def normalise(path):
+def normalise(
+    path: Path,
+    *,
+    ignore_signature: bool = False,
+    normalize_rtti: bool = False,
+) -> tuple[bytearray, bytes, list[str]]:
     """Mask build metadata in one file.
 
     Args:
         path: File to read and mask.
+        ignore_signature: Exclude the embedded Authenticode certificate table.
+        normalize_rtti: Renumber anonymous namespace IDs in MSVC RTTI.
 
     Returns:
         A tuple of the masked bytes, the raw bytes and the masked field names.
     """
     data = path.read_bytes()
-    masked, notes = mask_pe(data)
+    masked, notes = mask_pe(
+        data,
+        ignore_signature=ignore_signature,
+        normalize_rtti=normalize_rtti,
+    )
     masked = mask_paths(masked)
     if 'paths' not in notes:
         notes.append('paths')
     return masked, data, notes
 
 
-def sections(path):
+def sections(path: Path, *, normalize_rtti: bool = False) -> list[Section]:
     """Return the PE sections of one file.
 
     Args:
         path: File to read.
+        normalize_rtti: Renumber anonymous namespace IDs in MSVC RTTI.
 
     Returns:
         A list of (name, offset, size, masked data) tuples, empty for non-PE.
@@ -158,11 +387,11 @@ def sections(path):
     pe = pe_offsets(data)
     if pe is None:
         return []
-    masked, _, _ = normalise(path)
+    masked, _, _ = normalise(path, normalize_rtti=normalize_rtti)
     count = struct.unpack_from('<H', data, pe + 6)[0]
     optional_size = struct.unpack_from('<H', data, pe + 20)[0]
     table = pe + 24 + optional_size
-    rows = []
+    rows: list[Section] = []
     for index in range(count):
         entry = table + index * 40
         name = data[entry:entry + 8].rstrip(b'\0').decode(errors='replace')
@@ -172,24 +401,40 @@ def sections(path):
     return rows
 
 
-def compare(left, right):
+def compare(
+    left: Path,
+    right: Path,
+    *,
+    ignore_signature: bool = False,
+    normalize_rtti: bool = False,
+) -> Comparison:
     """Compare two files after masking build metadata.
 
     Args:
         left: Reference binary.
         right: Binary to compare against the reference.
+        ignore_signature: Exclude the embedded Authenticode certificate table.
+        normalize_rtti: Renumber anonymous namespace IDs in MSVC RTTI.
 
     Returns:
         A dict with hashes, sizes, equality flags and the masked field names.
     """
-    masked_left, raw_left, notes_left = normalise(left)
-    masked_right, raw_right, notes_right = normalise(right)
+    masked_left, raw_left, notes_left = normalise(
+        left,
+        ignore_signature=ignore_signature,
+        normalize_rtti=normalize_rtti,
+    )
+    masked_right, raw_right, notes_right = normalise(
+        right,
+        ignore_signature=ignore_signature,
+        normalize_rtti=normalize_rtti,
+    )
     span = min(len(masked_left), len(masked_right))
-    differing = [
+    differing: list[int] = [
         offset for offset in range(span)
         if masked_left[offset] != masked_right[offset]
     ]
-    same_length = len(masked_left) == len(masked_right)
+    extra = abs(len(masked_left) - len(masked_right))
     return {
         'left': str(left),
         'right': str(right),
@@ -198,30 +443,38 @@ def compare(left, right):
         'raw_equal': raw_left == raw_right,
         'size_left': len(raw_left),
         'size_right': len(raw_right),
-        'masked_equal': same_length and not differing,
-        'masked_differing': len(differing),
+        'masked_equal': not extra and not differing,
+        'masked_differing': len(differing) + extra,
         'first_differences': [hex(offset) for offset in differing[:8]],
         'masked_fields': sorted(set(notes_left) | set(notes_right)),
     }
 
 
-def compare_sections(left, right):
+def compare_sections(
+    left: Path,
+    right: Path,
+    *,
+    normalize_rtti: bool = False,
+) -> list[SectionDiff]:
     """Compare the PE sections of two files.
 
     Args:
         left: Reference binary.
         right: Binary to compare against the reference.
+        normalize_rtti: Renumber anonymous namespace IDs in MSVC RTTI.
 
     Returns:
         A list of dicts with section name, sizes and differing byte counts.
     """
-    left_rows = {
-        name: body for name, _, _, body in sections(left)
+    left_rows: dict[str, bytes] = {
+        name: body
+        for name, _, _, body in sections(left, normalize_rtti=normalize_rtti)
     }
-    right_rows = {
-        name: body for name, _, _, body in sections(right)
+    right_rows: dict[str, bytes] = {
+        name: body
+        for name, _, _, body in sections(right, normalize_rtti=normalize_rtti)
     }
-    rows = []
+    rows: list[SectionDiff] = []
     for name in sorted(left_rows.keys() & right_rows.keys()):
         body_left = left_rows[name]
         body_right = right_rows[name]
@@ -234,12 +487,12 @@ def compare_sections(left, right):
             'section': name,
             'size_left': len(body_left),
             'size_right': len(body_right),
-            'differing': differing,
+            'differing': differing + abs(len(body_left) - len(body_right)),
         })
     return rows
 
 
-def main():
+def main() -> int:
     """Run the command line interface.
 
     Returns:
@@ -254,11 +507,30 @@ def main():
         help='also report per-section differences',
     )
     parser.add_argument('--report', type=Path)
+    parser.add_argument(
+        '--normalize-msvc-rtti',
+        action='store_true',
+        help='renumber anonymous namespace IDs in MSVC class and struct RTTI',
+    )
+    parser.add_argument(
+        '--ignore-signature',
+        action='store_true',
+        help='exclude the PE Authenticode certificate table',
+    )
     args = parser.parse_args()
     try:
-        result = compare(args.left, args.right)
+        result: Comparison = compare(
+            args.left,
+            args.right,
+            ignore_signature=args.ignore_signature,
+            normalize_rtti=args.normalize_msvc_rtti,
+        )
         if args.sections:
-            result['sections'] = compare_sections(args.left, args.right)
+            result['sections'] = compare_sections(
+                args.left,
+                args.right,
+                normalize_rtti=args.normalize_msvc_rtti,
+            )
     except OSError as error:
         print(f'Error: {error}', file=sys.stderr)
         return 2
@@ -272,7 +544,7 @@ def main():
           f'/ {result["size_right"]}')
     fields = ', '.join(result['masked_fields'])
     print(f'  masked fields      : {fields}')
-    if args.sections:
+    if 'sections' in result:
         for row in result['sections']:
             print(f'  {row["section"]:9} {row["size_left"]:>9} '
                   f'{row["size_right"]:>9} differ {row["differing"]}')

@@ -47,32 +47,31 @@ Open source code includes, but is not limited to, the classes that can be used i
 
 # Windows development setup
 
-Requires Windows x64 and Python 3.11+ on `PATH`. From the repository root, run:
+Requires Windows x64, Git, Python 3.11+ on `PATH`, and a free drive letter. Run from the repository root:
 
 ```powershell
 .\make.cmd setup
 ```
 
-`setup` downloads the toolchain to `.toolchain/`, runs a C++17 check, and configures VS Code IntelliSense.
+`setup` installs the toolchains, builds Qt 5.15.2, runs checks, and configures VS Code IntelliSense. Make manages Python dependencies in `.toolchain/.venv` automatically.
 
 | Command | Action |
 | --- | --- |
-| `.\make.cmd toolchain` | Install MSVC 19.29.30147, Windows SDK 10.0.19041.0, CMake 3.29.8 and Ninja 1.12.1 locally. |
-| `.\make.cmd check` | Compile, link and run a C++17 test. |
-| `.\make.cmd vscode` | Refresh the IntelliSense profile. |
-| `.\make.cmd shell` | Open a command prompt with the toolchain on `PATH`. |
-
-In VS Code, install `ms-vscode.cpptools` and select WindTerm2 Portable x64.
+| `.\make.cmd toolchain` | Install the WindTerm and Qt toolchains. |
+| `.\make.cmd submodules` | Check out pinned submodules. |
+| `.\make.cmd qt` | Build and install Qt in `build/qt/`. |
+| `.\make.cmd check` | Verify both toolchains and the Qt SDK. |
+| `.\make.cmd vscode` | Refresh WindTerm and Qt IntelliSense profiles. |
+| `.\make.cmd shell` | Open a development shell. |
 
 # Verification
 
-`tools/compare.py` compares two binaries after masking the metadata that is not expected to match: the PE file and debug-directory timestamps, the optional-header checksum, the Rich header and absolute build paths. Every other byte, including code and resource data, is compared unchanged.
-
 ```powershell
-python -B tools/compare.py <release.dll> <build.dll> --sections
+.\tools\run-python.cmd -m unittest discover -s tests/py
+.\tools\run-python.cmd tools\compare.py release.dll build.dll --sections
 ```
 
-The exit code is 0 when the masked contents are identical. `--sections` adds a per-section difference table; `--report <file>` writes the full result as JSON.
+`compare.py` exits with `0` if the binaries match after masking build metadata. Use `--help` for optional signature and RTTI handling.
 
 # Issues and feature requests
 

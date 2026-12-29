@@ -1,17 +1,8 @@
-# Works with GNU Make and NMAKE. With neither installed: python tools/windows.py setup
+# GNU Make and NMAKE share the same bootstrap as make.cmd without NMAKE.
 setup: FORCE
-	python -B tools/windows.py setup
+	"tools\run-python.cmd" "tools\windows.py" setup
 
-toolchain: FORCE
-	python -B tools/windows.py toolchain
-
-vscode: FORCE
-	python -B tools/windows.py vscode
-
-check: FORCE
-	python -B tools/windows.py check
-
-shell: FORCE
-	python -B tools/windows.py shell
+toolchain submodules qt vscode check shell: FORCE
+	"tools\run-python.cmd" "tools\windows.py" $@
 
 FORCE:
