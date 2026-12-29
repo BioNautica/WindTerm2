@@ -64,6 +64,16 @@ Requires Windows x64 and Python 3.11+ on `PATH`. From the repository root, run:
 
 In VS Code, install `ms-vscode.cpptools` and select WindTerm2 Portable x64.
 
+# Verification
+
+`tools/compare.py` compares two binaries after masking the metadata that is not expected to match: the PE file and debug-directory timestamps, the optional-header checksum, the Rich header and absolute build paths. Every other byte, including code and resource data, is compared unchanged.
+
+```powershell
+python -B tools/compare.py <release.dll> <build.dll> --sections
+```
+
+The exit code is 0 when the masked contents are identical. `--sections` adds a per-section difference table; `--report <file>` writes the full result as JSON.
+
 # Issues and feature requests
 
 For security concerns or suspected vulnerabilities, follow our [security policy](SECURITY.md) and email [security@bionautica.org](mailto:security@bionautica.org) privately.
