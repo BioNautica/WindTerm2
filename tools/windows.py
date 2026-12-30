@@ -15,6 +15,7 @@ from tempfile import TemporaryDirectory
 from typing import Self, TypeAlias, TypedDict
 
 import qt
+import vdrive
 from packages import (
     PATHS,
     QT_VC,
@@ -648,6 +649,7 @@ def main() -> None:
     building = qt.build in jobs
     progress = Progress(len(items) + len(jobs) + int(building))
     try:
+        vdrive.mount()
         if building:
             checkout_qt(progress)
             progress.plan_compiles(qt.pending_files(ROOT / qt.BUILD))
@@ -660,6 +662,7 @@ def main() -> None:
             job(progress)
             progress.step += 1
     finally:
+        vdrive.unmount()
         progress.close()
     print('Ready: WindTerm2 Windows x64 (100%)', flush=True)
     if action == 'shell':

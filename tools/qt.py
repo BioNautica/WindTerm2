@@ -3,13 +3,13 @@
 import os
 import re
 import shutil
-import subprocess
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
+import vdrive
 from packages import PATHS, QT_VC, ROOT, SDK, TOOLS, Package, packages
 
 if TYPE_CHECKING:
@@ -101,38 +101,6 @@ def pending_files(work: Path, source: Path = ROOT / SOURCE) -> int:
                 for name in files
             )
     return pending
-
-
-@contextmanager
-def short_path() -> Generator[Path, None, None]:
-    # Qt 5 configure.bat expands unquoted paths into Makefiles.
-    """Yield a path to the repository root without spaces.
-
-    Returns:
-        A context manager yielding the usable root path.
-    """
-    target = str(ROOT)
-    # Use a stable drive length so CodeView records have predictable sizes.
-    for letter in 'QWXYZVUTSRPONMLKJIHGFED':
-        drive = letter + ':'
-        if Path(drive + '/').exists():
-            mapped = subprocess.run(
-                ['subst', drive],
-                capture_output=True,
-                text=True,
-                check=False,
-            ).stdout
-            if target.lower() in mapped.lower():
-                yield Path(drive + '/')
-                return
-            continue
-        subprocess.run(['subst', drive, target], check=True)
-        try:
-            yield Path(drive + '/')
-        finally:
-            subprocess.run(['subst', drive, '/D'], check=True)
-        return
-    raise ValueError('Qt needs a free drive letter for the build tree.')
 
 
 def stage_sources(work: Path, progress: 'Progress') -> None:
@@ -296,39 +264,39 @@ def environment() -> Generator[Path, None, None]:
         A context manager yielding the short repository path.
     """
     original: dict[str, str] = os.environ.copy()
+    root = vdrive.root()
     try:
-        with short_path() as root:
-            tools = root / '.toolchain'
-            vc = root / QT_VC.relative_to(ROOT)
-            sdk = tools / 'sdk/c'
-            for key in ('QTDIR', 'QMAKESPEC', 'XQMAKESPEC', 'QMAKEPATH',
-                        'QMAKEFEATURES', 'QT_PLUGIN_PATH', 'QML2_IMPORT_PATH',
-                        'SOURCE_DATE_EPOCH', 'QT_RCC_SOURCE_DATE_OVERRIDE',
-                        'PYTHONHOME', 'PYTHONPATH'):
-                os.environ.pop(key, None)
-            paths: list[Path | str] = [
-                vc / 'bin/Hostx64/x64',
-                tools / PATHS['jom'],
-                tools / PATHS['perl'],
-                tools / PATHS['python'],
-                root / SOURCE / 'gnuwin32/bin',
-                original['PATH'],
-            ]
-            includes: list[Path] = [vc / 'include'] + [
-                sdk / 'Include' / SDK / name
-                for name in ('ucrt', 'shared', 'um', 'winrt', 'cppwinrt')
-            ]
-            libs: list[Path] = [
-                vc / 'lib/x64', sdk / 'um/x64', sdk / 'ucrt/x64',
-            ]
-            os.environ.update(
-                PATH=os.pathsep.join(map(str, paths)),
-                INCLUDE=os.pathsep.join(map(str, includes)),
-                LIB=os.pathsep.join(map(str, libs)),
-                VCToolsInstallDir=str(vc) + '\\',
-                VULKAN_SDK=str(tools / PATHS['vulkan']),
-            )
-            yield root
+        tools = root / '.toolchain'
+        vc = root / QT_VC.relative_to(ROOT)
+        sdk = tools / 'sdk/c'
+        for key in ('QTDIR', 'QMAKESPEC', 'XQMAKESPEC', 'QMAKEPATH',
+                    'QMAKEFEATURES', 'QT_PLUGIN_PATH', 'QML2_IMPORT_PATH',
+                    'SOURCE_DATE_EPOCH', 'QT_RCC_SOURCE_DATE_OVERRIDE',
+                    'PYTHONHOME', 'PYTHONPATH'):
+            os.environ.pop(key, None)
+        paths: list[Path | str] = [
+            vc / 'bin/Hostx64/x64',
+            tools / PATHS['jom'],
+            tools / PATHS['perl'],
+            tools / PATHS['python'],
+            root / SOURCE / 'gnuwin32/bin',
+            original['PATH'],
+        ]
+        includes: list[Path] = [vc / 'include'] + [
+            sdk / 'Include' / SDK / name
+            for name in ('ucrt', 'shared', 'um', 'winrt', 'cppwinrt')
+        ]
+        libs: list[Path] = [
+            vc / 'lib/x64', sdk / 'um/x64', sdk / 'ucrt/x64',
+        ]
+        os.environ.update(
+            PATH=os.pathsep.join(map(str, paths)),
+            INCLUDE=os.pathsep.join(map(str, includes)),
+            LIB=os.pathsep.join(map(str, libs)),
+            VCToolsInstallDir=str(vc) + '\\',
+            VULKAN_SDK=str(tools / PATHS['vulkan']),
+        )
+        yield root
     finally:
         os.environ.clear()
         os.environ.update(original)
