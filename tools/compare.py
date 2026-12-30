@@ -1,8 +1,8 @@
 """Compare two binaries after masking build metadata.
 
-The masked fields are PE timestamps, the debug directory, the Rich header and
-absolute build paths. Certificate tables and MSVC anonymous namespace IDs
-are compared by default and can be excluded explicitly.
+The masked fields are PE timestamps, the debug directory, import hints, the
+Rich header and absolute build paths. Certificate tables and MSVC anonymous
+namespace IDs are compared by default and can be excluded explicitly.
 """
 
 import argparse
@@ -105,6 +105,65 @@ def mask_rich(data: bytearray, pe: int, table_end: int) -> bool:
     data[start:table_end] = headers + bytes(pe - start)
     struct.pack_into('<I', data, 60, start)
     return True
+
+
+def mask_import_hints(
+    data: bytearray,
+    directories: list[Directory],
+    optional: int,
+    magic: int,
+) -> bool:
+    """Zero the advisory hint words of name-based import entries in place.
+
+    SDK build revisions carry different hint values for the same API names;
+    modern loaders resolve imports by name and ignore the hint.
+
+    Args:
+        data: Mutable PE bytes.
+        directories: Section names, RVAs, raw sizes and file offsets.
+        optional: Start of the optional header.
+        magic: Optional header magic for the image architecture.
+
+    Returns:
+        Whether any hinted import entries were found.
+    """
+    entry = optional + (112 if magic == 0x20B else 96) + 8
+    rva, size = struct.unpack_from('<II', data, entry)
+    if not rva:
+        return False
+
+    def locate(address: int, length: int) -> tuple[int, int] | None:
+        for _, start, span, raw in directories:
+            if start <= address and address + length <= start + span:
+                return raw + (address - start), raw + span
+        return None
+
+    table = locate(rva, size)
+    if table is None:
+        return False
+    table_start, _ = table
+    flag = (1 << 63) if magic == 0x20B else (1 << 31)
+    pointer = struct.Struct('<Q' if magic == 0x20B else '<I')
+    found = False
+    for index in range(size // 20):
+        base = table_start + index * 20
+        array = struct.unpack_from('<I', data, base)[0]
+        first = struct.unpack_from('<I', data, base + 16)[0]
+        placed = locate(array or first, pointer.size)
+        if placed is None:
+            continue
+        position, limit = placed
+        while position + pointer.size <= limit:
+            thunk = pointer.unpack_from(data, position)[0]
+            if not thunk:
+                break
+            if not thunk & flag:
+                hint = locate(thunk & (flag - 1), 2)
+                if hint is not None:
+                    struct.pack_into('<H', data, hint[0], 0)
+                    found = True
+            position += pointer.size
+    return found
 
 
 def mask_certificate(data: bytearray, entry: int, end: int) -> bool:
@@ -328,6 +387,8 @@ def mask_pe(
                 notes.append('debug')
                 masked[pointer:pointer + size] = b'\0' * size
 
+    if mask_import_hints(masked, directories, optional, magic):
+        notes.append('import-hints')
     if normalize_rtti and canonicalize_rtti(
         masked,
         directories,

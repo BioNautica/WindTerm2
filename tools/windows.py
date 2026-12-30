@@ -16,6 +16,7 @@ from typing import Self, TypeAlias, TypedDict
 
 import qt
 import vdrive
+import zlibvc
 from packages import (
     PATHS,
     QT_VC,
@@ -617,7 +618,7 @@ def main() -> None:
     parser.add_argument(
         'action',
         choices=['toolchain', 'setup', 'vscode', 'check', 'shell', 'qt',
-                 'submodules'],
+                 'submodules', 'zlib'],
         nargs='?',
         default='setup',
     )
@@ -635,11 +636,14 @@ def main() -> None:
         qt.check_tools, qt.build, qt.check, configure_vscode,
     ]
     actions: dict[str, list[Job]] = {
-        'setup': [activate, check_toolchain, *qt_jobs],
+        'setup': [activate, check_toolchain, *qt_jobs,
+                  zlibvc.build, zlibvc.check],
         'toolchain': [activate],
         'submodules': [checkout_submodules],
         'qt': [activate, *qt_jobs],
-        'check': [activate, check_toolchain, qt.check_tools, qt.check],
+        'zlib': [activate, zlibvc.build, zlibvc.check],
+        'check': [activate, check_toolchain, qt.check_tools, qt.check,
+                  zlibvc.check],
         'vscode': [configure_vscode],
         'shell': [activate_shell],
     }

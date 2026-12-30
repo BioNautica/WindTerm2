@@ -2,7 +2,7 @@
 setup: FORCE
 	"tools\run-python.cmd" "tools\windows.py" setup
 
-toolchain submodules qt vscode check shell: FORCE
+toolchain submodules qt zlib vscode check shell: FORCE
 	"tools\run-python.cmd" "tools\windows.py" $@
 
 FORCE:
