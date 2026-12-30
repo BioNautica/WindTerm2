@@ -4,9 +4,13 @@ Copyright (C) 2026 BioNautica Limited
 WindTerm2 continues WindTerm, which is no longer maintained upstream:
 https://github.com/kingToolbox/WindTerm
 
-WindTerm code (c) kingToolbox is Apache-2.0. Apache-2.0 is compatible with
-GPL-3.0, so it is distributed here under GPL-3.0 with the original notices
-kept. See LICENSE for the license text.
+Original WindTerm code:
+Copyright (C) kingToolbox
+Licensed under Apache-2.0.
+
+WindTerm2 modifications:
+Copyright (C) 2026 BioNautica Limited
+Licensed under GPL-3.0.
 
 Vendored libraries
 
