@@ -1,6 +1,7 @@
 """Build the Qt submodules."""
 
 import os
+import re
 import shutil
 import subprocess
 from collections.abc import Generator
@@ -9,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
-from packages import QT_VC, ROOT, SDK, TOOLS, Package, qt_packages
+from packages import PATHS, QT_VC, ROOT, SDK, TOOLS, Package, packages
 
 if TYPE_CHECKING:
     from windows import Progress
@@ -24,22 +25,82 @@ LIBRARIES: tuple[str, ...] = (
     'Core', 'Gui', 'Widgets', 'Network', 'Svg', 'Qml', 'Multimedia',
     'SerialPort',
 )
-BUILD_TOOLS: list[Package] = [
-    *qt_packages(),
-    (
-        'jom_1_1_3.zip',
-        'https://download.qt.io/official_releases/jom/jom_1_1_3.zip',
-        '128fdd846fe24f8594eed37d1d8929a0ea78df563537c0c1b1861a635013fff8',
-        'jom',
-    ),
-    (
-        'perl.zip',
-        ('https://strawberryperl.com/download/5.32.1.1/'
-         'strawberry-perl-5.32.1.1-64bit-portable.zip'),
-        '692646105b0f5e058198a852dc52a48f1cebcaf676d63bbdeae12f4eaee9bf5c',
-        'strawberry',
-    ),
-]
+BUILD_TOOLS: list[Package] = list(packages('qt'))
+SOURCE_EXTENSIONS: tuple[str, ...] = ('.c', '.cc', '.cpp', '.cxx', '.asm')
+OBJECT_RULE: re.Pattern[str] = re.compile(
+    r'^([^\s:{}]+\.obj): (.*)$',
+    re.MULTILINE,
+)
+
+
+def pending_objects(makefile: Path) -> int:
+    """Count missing and outdated objects in an active qmake configuration.
+
+    Args:
+        makefile: Generated Debug or Release Makefile.
+
+    Returns:
+        Number of object targets with missing output or newer inputs.
+    """
+    parent = makefile.with_suffix('')
+    if parent.is_file():
+        default = parent.read_text(errors='replace')
+        first = re.search(r'^first: (\w+)', default, re.MULTILINE)
+        if first and first[1] not in ('all', makefile.suffix[1:].lower()):
+            return 0
+    text = makefile.read_text(errors='replace').replace('\\\n', ' ')
+    stamps: dict[str, float] = {}
+    pending = 0
+    for match in OBJECT_RULE.finditer(text):
+        target, inputs = match.groups()
+        obj = makefile.parent / target
+        if not obj.is_file():
+            pending += 1
+            continue
+        built = obj.stat().st_mtime
+        for name in inputs.split():
+            if name not in stamps:
+                path = makefile.parent / name
+                stamps[name] = path.stat().st_mtime if path.is_file() else 0
+            if stamps[name] > built:
+                pending += 1
+                break
+    return pending
+
+
+def pending_files(work: Path, source: Path = ROOT / SOURCE) -> int:
+    """Estimate work from qmake rules or sources for unconfigured modules.
+
+    Args:
+        work: Qt build tree, possibly absent or partially built.
+        source: Qt checkout supplying the sources for the initial estimate.
+
+    Returns:
+        Estimated number of remaining compilation units.
+    """
+    pending = 0
+    for module in MODULES:
+        generated: list[Path] = [
+            Path(folder) / name
+            for part in ('src', 'tools')
+            for folder, _, files in os.walk(work / module / part)
+            for name in files
+            if name.startswith('Makefile')
+            and name.endswith(('.Debug', '.Release'))
+        ]
+        if generated:
+            pending += sum(pending_objects(path) for path in generated)
+            continue
+        # Before configure, libraries build twice and host tools once.
+        for part in ('src', 'tools', 'qmake'):
+            if part == 'qmake' and (work / 'Makefile').is_file():
+                continue
+            pending += (2 if part == 'src' else 1) * sum(
+                name.lower().endswith(SOURCE_EXTENSIONS)
+                for _, _, files in os.walk(source / module / part)
+                for name in files
+            )
+    return pending
 
 
 @contextmanager
@@ -128,7 +189,7 @@ def configure(root: Path, progress: 'Progress') -> None:
     """
     work = root / BUILD
     prefix = root / PREFIX
-    ssl = root / '.toolchain/qt-deps/openssl-OpenSSL_1_1_1g'
+    ssl = root / '.toolchain' / PATHS['openssl']
     options: list[str] = [
         '-opensource', '-confirm-license', '-platform', 'win32-msvc',
         '-debug-and-release', '-shared', '-prefix', prefix.as_posix(),
@@ -175,6 +236,7 @@ def configure(root: Path, progress: 'Progress') -> None:
         work / 'configure.bat',
         *options,
         cwd=work,
+        track_compiles=True,
     )
 
 
@@ -190,17 +252,18 @@ def check_tools(progress: 'Progress') -> None:
     progress.log('Checking Qt build tools and MSVC 19.26.28806')
     compiler = QT_VC / 'bin/Hostx64/x64'
     gnu = ROOT / SOURCE / 'gnuwin32/bin'
-    deps = TOOLS / 'qt-deps'
+    perl = TOOLS / PATHS['perl'] / 'perl.exe'
+    python = TOOLS / PATHS['python'] / 'python.exe'
+    jom = TOOLS / PATHS['jom'] / 'jom.exe'
+    ssl = TOOLS / PATHS['openssl']
     required: list[Path] = [
         compiler / 'cl.exe', compiler / 'link.exe', compiler / 'lib.exe',
         compiler / 'nmake.exe', compiler / 'c1xx.dll', compiler / 'c2.dll',
         QT_VC / 'include/atomic', QT_VC / 'lib/x64/msvcrt.lib',
         QT_VC / 'lib/x64/vcruntime.lib', QT_VC / 'lib/x64/msvcprt.lib',
-        TOOLS / 'jom/jom.exe', TOOLS / 'strawberry/perl/bin/perl.exe',
-        TOOLS / 'qt-python/tools/python.exe',
-        deps / 'openssl-OpenSSL_1_1_1g/Configure',
-        deps / 'openssl-OpenSSL_1_1_1g/include/openssl/opensslv.h',
-        deps / 'Vulkan-Headers-1.2.189/include/vulkan/vulkan.h',
+        jom, perl, python,
+        ssl / 'Configure', ssl / 'include/openssl/opensslv.h',
+        TOOLS / PATHS['vulkan'] / 'include/vulkan/vulkan.h',
         gnu / 'flex.exe', gnu / 'bison.exe', gnu / 'm4.exe',
     ]
     required.extend(ROOT / SOURCE / mod / (mod + '.pro') for mod in MODULES)
@@ -208,11 +271,11 @@ def check_tools(progress: 'Progress') -> None:
         if not path.is_file():
             raise ValueError(f'Missing {path}. Run .\\make.cmd setup.')
     progress.run('git', '--version')
-    progress.run(TOOLS / 'qt-python/tools/python.exe', '--version')
-    progress.run(TOOLS / 'strawberry/perl/bin/perl.exe', '-e', 'print $^V')
+    progress.run(python, '--version')
+    progress.run(perl, '-e', 'print $^V')
     progress.run(gnu / 'flex.exe', '--version')
     progress.run(gnu / 'bison.exe', '--version')
-    progress.run(TOOLS / 'jom/jom.exe', '-version')
+    progress.run(jom, '-version')
     with environment(), TemporaryDirectory(prefix='qt-msvc-') as folder:
         source = Path(folder) / 'compiler.cpp'
         source.write_text(
@@ -245,9 +308,9 @@ def environment() -> Generator[Path, None, None]:
                 os.environ.pop(key, None)
             paths: list[Path | str] = [
                 vc / 'bin/Hostx64/x64',
-                tools / 'jom',
-                tools / 'strawberry/perl/bin',
-                tools / 'qt-python/tools',
+                tools / PATHS['jom'],
+                tools / PATHS['perl'],
+                tools / PATHS['python'],
                 root / SOURCE / 'gnuwin32/bin',
                 original['PATH'],
             ]
@@ -263,12 +326,58 @@ def environment() -> Generator[Path, None, None]:
                 INCLUDE=os.pathsep.join(map(str, includes)),
                 LIB=os.pathsep.join(map(str, libs)),
                 VCToolsInstallDir=str(vc) + '\\',
-                VULKAN_SDK=str(tools / 'qt-deps/Vulkan-Headers-1.2.189'),
+                VULKAN_SDK=str(tools / PATHS['vulkan']),
             )
             yield root
     finally:
         os.environ.clear()
         os.environ.update(original)
+
+
+def object_times(work: Path) -> dict[Path, int]:
+    """Snapshot object outputs, excluding qmake's example and test trees.
+
+    Args:
+        work: Qt build tree.
+
+    Returns:
+        Object paths mapped to their modification times in nanoseconds.
+    """
+    return {
+        path: path.stat().st_mtime_ns
+        for module in MODULES
+        for part in ('src', 'tools', 'qmake')
+        for folder, _, files in os.walk(work / module / part)
+        for name in files if name.lower().endswith('.obj')
+        for path in (Path(folder) / name,)
+    }
+
+
+def reconcile_files(
+    work: Path,
+    previous: dict[Path, int],
+    progress: 'Progress',
+) -> None:
+    """Account for compiler lines merged with other parallel jom output.
+
+    Args:
+        work: Qt build tree.
+        previous: Object timestamps before invoking configure and jom.
+        progress: Progress reporter tracking compilation steps.
+
+    Returns:
+        None.
+    """
+    written = sum(
+        previous.get(path) != stamp
+        for path, stamp in object_times(work).items()
+    )
+    missing = max(0, written - progress.compiled)
+    progress.plan_compiles(missing)
+    progress.step += missing
+    progress.compiled += missing
+    progress.pending = 0
+    progress.log(f'Compiled {progress.compiled} files')
 
 
 def build(progress: 'Progress') -> None:
@@ -285,14 +394,30 @@ def build(progress: 'Progress') -> None:
         raise ValueError('QT_JOBS must be positive.')
     with environment() as root:
         work = root / BUILD
+        previous: dict[Path, int] = object_times(work)
         configure(root, progress)
         jom: list[Path | str] = [
-            root / '.toolchain/jom/jom.exe', '-j', str(jobs),
+            root / '.toolchain' / PATHS['jom'] / 'jom.exe', '-j', str(jobs),
         ]
-        progress.run(*jom, 'module-qtbase-make_first', cwd=work)
-        progress.run(*jom, 'install', cwd=work / 'qtbase')
-        progress.run(*jom, cwd=work)
-        progress.run(*jom, 'install', cwd=work)
+        progress.run(
+            *jom,
+            'module-qtbase-make_first',
+            cwd=work,
+            track_compiles=True,
+        )
+        progress.run(
+            *jom,
+            'install',
+            cwd=work / 'qtbase',
+            track_compiles=True,
+        )
+        # Read only Makefiles created by the normal dependency order. QML
+        # registration rules require the tools built earlier in that order.
+        progress.plan_compiles(pending_files(work))
+        progress.log(f'Remaining compilation units: {progress.pending}')
+        progress.run(*jom, cwd=work, track_compiles=True)
+        reconcile_files(work, previous, progress)
+        progress.run(*jom, 'install', cwd=work, track_compiles=True)
     (ROOT / PREFIX / 'bin/qt.conf').write_text('[Paths]\nPrefix=..\n')
 
 

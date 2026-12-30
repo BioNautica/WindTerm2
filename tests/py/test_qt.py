@@ -13,7 +13,7 @@ with patch.object(sys, 'path', sys.path.copy()):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
     import qt
     import windows
-    from packages import QT_VC, ROOT, VC, Package
+    from packages import PATHS, QT_VC, ROOT, VC, Package
 
 
 class QtBuildTests(unittest.TestCase):
@@ -47,7 +47,7 @@ class QtBuildTests(unittest.TestCase):
             work.mkdir(parents=True)
             (work / 'Makefile').touch()
             (work / 'config.opt').write_text('-release\n-no-dbus\n')
-            ssl = root / '.toolchain/qt-deps/openssl-OpenSSL_1_1_1g'
+            ssl = root / '.toolchain' / PATHS['openssl']
             header = ssl / 'include/openssl/opensslconf.h'
             header.parent.mkdir(parents=True)
             header.touch()

@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,13 +15,23 @@ from tempfile import TemporaryDirectory
 from typing import Self, TypeAlias, TypedDict
 
 import qt
-from packages import QT_VC, ROOT, SDK, TOOLS, VC, Package, install, packages
+from packages import (
+    PATHS,
+    QT_VC,
+    ROOT,
+    SDK,
+    TOOLS,
+    VC,
+    Package,
+    install,
+    packages,
+)
 
 MSVC_BIN = VC / 'bin/Hostx64/x64'
 SDK_ROOT = TOOLS / 'sdk/c'
 SDK_BIN = SDK_ROOT / 'bin' / SDK / 'x64'
-CMAKE_BIN = TOOLS / 'cmake-3.29.8-windows-x86_64/bin'
-NINJA_BIN = TOOLS / 'ninja'
+CMAKE_BIN = TOOLS / PATHS['cmake']
+NINJA_BIN = TOOLS / PATHS['ninja']
 BIN_DIRS: list[Path] = [MSVC_BIN, SDK_BIN, CMAKE_BIN, NINJA_BIN]
 INCLUDE_DIRS: list[Path] = [VC / 'include'] + [
     SDK_ROOT / 'Include' / SDK / name
@@ -30,6 +41,11 @@ LIB_DIRS: list[Path] = [
     VC / 'lib/x64', SDK_ROOT / 'um/x64', SDK_ROOT / 'ucrt/x64',
 ]
 RestoreMode: TypeAlias = Callable[[], int]
+# MSVC prints a bare source name for each unit, including batch builds.
+COMPILE_LINE: re.Pattern[str] = re.compile(
+    r'(?:[\w.+-]+\.(?:c|cc|cpp|cxx|asm)|[\w.-]+_pch\.h|Qt\w+Depends)',
+    re.IGNORECASE,
+)
 
 
 class IntelliSenseProfile(TypedDict):
@@ -83,17 +99,22 @@ class Progress:
     last_update: float
     size: os.terminal_size | None
     active: bool
+    pending: int
+    compiled: int
 
-    def __init__(self: Self, total: int) -> None:
+    def __init__(self: Self, total: int, *, compile_files: int = 0) -> None:
         """Store the step count and prepare terminal output.
 
         Args:
-            total: Number of steps used for the progress bar.
+            total: Number of package and job steps.
+            compile_files: Estimated number of additional compilation steps.
 
         Returns:
             None.
         """
-        self.total = total
+        self.total = total + compile_files
+        self.pending = compile_files
+        self.compiled = 0
         self.step = 0
         self.restore = enable_vt()
         self.last_update = 0
@@ -126,6 +147,17 @@ class Progress:
             print(f'\n\033[A\0337\033[1;{size.lines - 1}r\0338', end='')
         return size
 
+    def counter(self: Self, current: int) -> str:
+        """Format a progress counter using the current total's width.
+
+        Args:
+            current: Step number to display.
+
+        Returns:
+            Right-aligned step number followed by the total.
+        """
+        return f'{current:{len(str(self.total))}d}/{self.total}'
+
     def footer(self: Self, fraction: float) -> None:
         """Draw the overall progress bar.
 
@@ -135,10 +167,11 @@ class Progress:
         Returns:
             None.
         """
-        percent = int(100 * (self.step + fraction) / self.total)
+        completed = self.step + fraction
+        percent = 100 * completed / self.total
         if self.step < self.total:
-            percent = min(percent, 99)
-        label = f'Progress: [{percent:3d}%]'
+            percent = min(percent, 99.99)
+        label = f'Progress: [{percent:6.2f}%] {self.counter(int(completed))}'
         size = self.size
         if size is None:
             return
@@ -146,10 +179,10 @@ class Progress:
         if width > 0:
             if 'NO_COLOR' not in os.environ:
                 label = f'\033[30;42m{label}\033[0m'
-            bar = ('#' * (width * percent // 100)).ljust(width, '.')
+            bar = ('#' * int(width * completed / self.total)).ljust(width, '.')
             line = f'{label} [{bar}]'
         else:
-            line = f'{percent}%'[:size.columns]
+            line = f'{percent:.2f}%'[:size.columns]
         output = f'\0337\033[{size.lines};1H\033[2K{line}\0338'
         print(output, end='', flush=True)
 
@@ -168,7 +201,7 @@ class Progress:
             if self.active:
                 print()
                 self.active = False
-        print(f'[{self.step + 1:2d}/{self.total}] {message}', flush=True)
+        print(f'[{self.counter(self.step + 1)}] {message}', flush=True)
         if self.restore:
             self.footer(fraction)
 
@@ -193,7 +226,7 @@ class Progress:
         Returns:
             None.
         """
-        prefix = f'[{self.step + 1:2d}/{self.total}] {action}: '
+        prefix = f'[{self.counter(self.step + 1)}] {action}: '
         if not self.restore:
             if done or not detail:
                 print(f'{prefix}{name} {detail}'.rstrip(), flush=True)
@@ -232,12 +265,30 @@ class Progress:
         finally:
             self.restore()
 
-    def run(self: Self, *args: str | Path, cwd: str | Path = ROOT) -> None:
+    def plan_compiles(self: Self, remaining: int) -> None:
+        """Reconcile the outstanding estimate with available build inputs.
+
+        Args:
+            remaining: Number of compilation units still expected.
+
+        Returns:
+            None.
+        """
+        self.total += remaining - self.pending
+        self.pending = remaining
+
+    def run(
+        self: Self,
+        *args: str | Path,
+        cwd: str | Path = ROOT,
+        track_compiles: bool = False,
+    ) -> None:
         """Run a command and forward its output to the log.
 
         Args:
             args: Command and arguments.
             cwd: Working directory for the command.
+            track_compiles: Count MSVC source announcements as separate steps.
 
         Returns:
             None.
@@ -252,7 +303,16 @@ class Progress:
         ) as process:
             assert process.stdout is not None
             for line in process.stdout:
-                if line.strip():
+                if track_compiles and COMPILE_LINE.fullmatch(line.strip()):
+                    if self.pending:
+                        self.pending -= 1
+                    else:
+                        # Header changes can rebuild already existing objects.
+                        self.total += 1
+                    self.log(line.rstrip(), 1)
+                    self.step += 1
+                    self.compiled += 1
+                elif line.strip():
                     self.log(line.rstrip())
             if process.wait():
                 raise subprocess.CalledProcessError(process.returncode, args)
@@ -374,8 +434,8 @@ def configure_vscode(progress: Progress) -> None:
                 ROOT / qt.SOURCE / module / 'src' for module in qt.MODULES
             ]
             paths.extend([
-                TOOLS / 'qt-deps/openssl-OpenSSL_1_1_1g/include',
-                TOOLS / 'qt-deps/Vulkan-Headers-1.2.189/include',
+                TOOLS / PATHS['openssl'] / 'include',
+                TOOLS / PATHS['vulkan'] / 'include',
             ])
         else:
             paths = [ROOT / 'src', ROOT / 'src/Utility']
@@ -571,7 +631,7 @@ def main() -> None:
     if action == 'qt':
         require_toolchain()
     qt_jobs: list[Job] = [
-        checkout_qt, qt.check_tools, qt.build, qt.check, configure_vscode,
+        qt.check_tools, qt.build, qt.check, configure_vscode,
     ]
     actions: dict[str, list[Job]] = {
         'setup': [activate, check_toolchain, *qt_jobs],
@@ -585,8 +645,14 @@ def main() -> None:
     jobs: list[Job] = actions[action]
     if action == 'vscode':
         require_toolchain()
-    progress = Progress(len(items) + len(jobs))
+    building = qt.build in jobs
+    progress = Progress(len(items) + len(jobs) + int(building))
     try:
+        if building:
+            checkout_qt(progress)
+            progress.plan_compiles(qt.pending_files(ROOT / qt.BUILD))
+            progress.step += 1
+            progress.log(f'Estimated compilation units: {progress.pending}')
         for item in items:
             install(item, progress)
             progress.step += 1

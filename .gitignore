@@ -1,10 +1,18 @@
-.vscode/
+# IDE settings
 .vs/
+.vscode/
+
+# Local toolchain and build output
 /.toolchain/
 /build/
 /out/
+
+# CMake and compilation databases
 /cmake-build-*/
 /CMakeUserPresets.json
 /compile_commands.json
 /src/third_party/libssh/compile_commands.json
+
+# Gradle and Python caches
+.gradle/
 __pycache__/

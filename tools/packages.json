@@ -1,0 +1,151 @@
+{
+  "paths": {
+    "msvc": "Contents/VC/Tools/MSVC/14.29.30133",
+    "qt_msvc": "qt-msvc/Contents/VC/Tools/MSVC/14.26.28801",
+    "sdk_version": "10.0.19041.0",
+    "cmake": "cmake-3.29.8-windows-x86_64/bin",
+    "ninja": "ninja",
+    "openssl": "qt-deps/openssl-OpenSSL_1_1_1g",
+    "vulkan": "qt-deps/Vulkan-Headers-1.2.189",
+    "python": "qt-python/tools",
+    "jom": "jom",
+    "perl": "strawberry/perl/bin"
+  },
+  "windows": [
+    {
+      "name": "Microsoft.VC.14.29.16.11.Tools.HostX64.TargetX64.base.vsix",
+      "version": "14.29.30147",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/4c0a12de-27f6-470d-9373-c1092a062320/{sha256}/{name}",
+      "sha256": "5072e23cb0c296b72255d02b5f41f1e469c768a24ba59b4e7207e3462f13d4b6",
+      "folder": "."
+    },
+    {
+      "name": "Microsoft.VC.14.29.16.11.Tools.HostX64.TargetX64.Res.base.enu.vsix",
+      "version": "14.29.30147",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/4c0a12de-27f6-470d-9373-c1092a062320/{sha256}/{name}",
+      "sha256": "4cb11ece92f53e09f67293afe2592e209c5f7b4e66fbf5c1b86312f6d3d8f344",
+      "folder": "."
+    },
+    {
+      "name": "Microsoft.VC.14.29.16.11.CRT.Headers.base.vsix",
+      "version": "14.29.30145",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/6bd9aa8c-916b-47c0-a30d-7f8d3e7d7423/{sha256}/{name}",
+      "sha256": "1e712a94953ed46fa8074972ed72a1c789724e801e2a6a7dca534505377208f6",
+      "folder": "."
+    },
+    {
+      "name": "Microsoft.VC.14.29.16.11.CRT.x64.Store.base.vsix",
+      "version": "14.29.30145",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/6bd9aa8c-916b-47c0-a30d-7f8d3e7d7423/{sha256}/{name}",
+      "sha256": "9cdbf7ecbaebd9117677cdcd48d709aba52fb6fdae19e4b4ad72e033189f1e36",
+      "folder": "."
+    },
+    {
+      "name": "Microsoft.VC.14.29.16.11.CRT.x64.Desktop.base.vsix",
+      "version": "14.29.30145",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/6bd9aa8c-916b-47c0-a30d-7f8d3e7d7423/{sha256}/{name}",
+      "sha256": "0a291f9b706fa535d3720510374658027b6e9ca7082b021f3ce91cd1b8a3cae7",
+      "folder": "."
+    },
+    {
+      "name": "microsoft.windows.sdk.cpp.zip",
+      "version": "10.0.19041.5",
+      "url": "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp/{version}/microsoft.windows.sdk.cpp.{version}.nupkg",
+      "sha256": "35074cafacc99a47e87c25641f98e0952576487fe29607103f83d61540ad0523",
+      "folder": "sdk"
+    },
+    {
+      "name": "microsoft.windows.sdk.cpp.x64.zip",
+      "version": "10.0.19041.5",
+      "url": "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp.x64/{version}/microsoft.windows.sdk.cpp.x64.{version}.nupkg",
+      "sha256": "ee8b7bc43ed58d17be795c8062ad32e355847aadad7dc8096cc04ccd1f2fdc2e",
+      "folder": "sdk"
+    },
+    {
+      "name": "cmake.zip",
+      "version": "3.29.8",
+      "url": "https://github.com/Kitware/CMake/releases/download/v{version}/cmake-{version}-windows-x86_64.zip",
+      "sha256": "47cdaf2cd1cec4aa8af830a17ae2c498fc96054276c7de8f19bc7048816daf2a",
+      "folder": "."
+    },
+    {
+      "name": "ninja.zip",
+      "version": "1.12.1",
+      "url": "https://github.com/ninja-build/ninja/releases/download/v{version}/ninja-win.zip",
+      "sha256": "f550fec705b6d6ff58f2db3c374c2277a37691678d6aba463adcbb129108467a",
+      "folder": "ninja"
+    }
+  ],
+  "qt": [
+    {
+      "name": "Microsoft.VisualCpp.Tools.HostX64.TargetX64.vsix",
+      "version": "14.26.28806",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/240d831b-b929-4afb-b18c-6686e94aa6ef/{sha256}/{name}",
+      "sha256": "93970c0c588c46dc1f5d943456eb33e384b25e699a10af1e664fa2238389a097",
+      "folder": "qt-msvc"
+    },
+    {
+      "name": "Microsoft.VisualCpp.Tools.HostX64.TargetX64.Resources.enu.vsix",
+      "version": "14.26.28806",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/240d831b-b929-4afb-b18c-6686e94aa6ef/{sha256}/{name}",
+      "sha256": "e1f1e78656e12f1b5b3170d49c56d8dda23e3352e2ef36c2df446414b344e1b0",
+      "folder": "qt-msvc"
+    },
+    {
+      "name": "Microsoft.VisualCpp.CRT.Headers.vsix",
+      "version": "14.26.28808",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/85548386-c6dd-4ed4-893e-e8801542b629/{sha256}/{name}",
+      "sha256": "9d66625bbbddd8549da7f318c74cbe54e21a960b0ee99cb03401d8464cd3a1bb",
+      "folder": "qt-msvc"
+    },
+    {
+      "name": "Microsoft.VisualCpp.CRT.x64.Store.vsix",
+      "version": "14.26.28803",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/c40359a8-681e-41f7-bfcd-0a7b4ebbb22b/{sha256}/{name}",
+      "sha256": "b451fd20ef020ea7b61223f0a88edcf53d07d27138f0dedc9191f35ec29c8292",
+      "folder": "qt-msvc"
+    },
+    {
+      "name": "Microsoft.VisualCpp.CRT.x64.Desktop.vsix",
+      "version": "14.26.28803",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/c40359a8-681e-41f7-bfcd-0a7b4ebbb22b/{sha256}/{name}",
+      "sha256": "3188f7e6b2fa5391db3c3142e76fd084a8a5ca2c872434dea018efb9e90ad881",
+      "folder": "qt-msvc"
+    },
+    {
+      "name": "python2.2.7.18.nupkg",
+      "version": "2.7.18",
+      "url": "https://api.nuget.org/v3-flatcontainer/python2/{version}/{name}",
+      "sha256": "c8df5bd4c103f37a946e94f942a5625cdd84665ee160bbcc57af93857c892e22",
+      "folder": "qt-python"
+    },
+    {
+      "name": "openssl-1.1.1g.zip",
+      "version": "1.1.1g",
+      "url": "https://codeload.github.com/openssl/openssl/zip/refs/tags/OpenSSL_1_1_1g",
+      "sha256": "41bac751d85f89a7d821324b7ffb35526a310db014ab6a4fe17fddaa011b7024",
+      "folder": "qt-deps"
+    },
+    {
+      "name": "vulkan-headers-1.2.189.zip",
+      "version": "1.2.189",
+      "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/zip/refs/tags/v{version}",
+      "sha256": "daa1a127f209a79fec4d55ee9cdef7a9590e5c58fe568329b87037388a473deb",
+      "folder": "qt-deps"
+    },
+    {
+      "name": "jom_1_1_3.zip",
+      "version": "1.1.3",
+      "url": "https://download.qt.io/official_releases/jom/{name}",
+      "sha256": "128fdd846fe24f8594eed37d1d8929a0ea78df563537c0c1b1861a635013fff8",
+      "folder": "jom"
+    },
+    {
+      "name": "perl.zip",
+      "version": "5.32.1.1",
+      "url": "https://strawberryperl.com/download/{version}/strawberry-perl-{version}-64bit-portable.zip",
+      "sha256": "692646105b0f5e058198a852dc52a48f1cebcaf676d63bbdeae12f4eaee9bf5c",
+      "folder": "strawberry"
+    }
+  ]
+}
