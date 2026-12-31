@@ -20,6 +20,11 @@ Section: TypeAlias = tuple[str, int, int, bytes]
 PATH_PATTERN: re.Pattern[bytes] = re.compile(
     rb'(?:[A-Za-z]:[\\/]|\\\\[^\\/]|//)[ -~]{1,240}'
 )
+# Keep the path under src in UTF-16LE header names.
+WIDE_SOURCE_ROOT = re.compile(
+    rb'[a-z]\0:\0\\\0(?:[ -~]\0){1,240}?(?=\\\0s\0r\0c\0\\\0'
+    rb'(?:[ -~]\0){1,240}\.\0h\0\0\0)', re.IGNORECASE,
+)
 
 
 class SectionDiff(TypedDict):
@@ -58,9 +63,9 @@ def mask_paths(data: Buffer) -> bytearray:
         A bytearray of the same length with each path zeroed.
     """
     masked = bytearray(data)
-    for match in PATH_PATTERN.finditer(bytes(data)):
-        span = match.end() - match.start()
-        masked[match.start():match.end()] = b'\0' * span
+    for pattern in (PATH_PATTERN, WIDE_SOURCE_ROOT):
+        for match in pattern.finditer(data):
+            masked[match.start():match.end()] = bytes(len(match[0]))
     return masked
 
 
@@ -371,7 +376,14 @@ def mask_pe(
                 return raw + (rva - address)
         return None
 
-    debug_entry = optional + (112 if magic == 0x20B else 96) + 48
+    exports = optional + (112 if magic == 0x20B else 96)
+    export_rva, export_size = struct.unpack_from('<II', masked, exports)
+    if export_rva and export_size >= 40:
+        export = to_offset(export_rva, 40)
+        if export is not None and export + 40 <= len(masked):
+            struct.pack_into('<I', masked, export + 4, 0)
+            notes.append('export-timestamp')
+    debug_entry = exports + 48
     debug_rva, debug_size = struct.unpack_from('<II', masked, debug_entry)
     if debug_rva:
         base = to_offset(debug_rva, debug_size)

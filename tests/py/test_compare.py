@@ -79,6 +79,26 @@ def rtti_image(first: bytes, second: bytes) -> bytearray:
 class CompareTests(unittest.TestCase):
     """Exercise the comparison API on temporary files."""
 
+    def test_export_timestamp(self: Self) -> None:
+        data = image(123)
+        struct.pack_into('<II', data, 160 + 24 + 112, 4096 + 64, 40)
+        struct.pack_into('<I', data, 580, 123)
+        masked, _ = compare.mask_pe(data)
+        self.assertEqual(masked[580:584], bytes(4))
+        for i in (575, 579, 584, 615):
+            altered = data.copy()
+            altered[i] ^= 1
+            self.assertNotEqual(masked, compare.mask_pe(altered)[0])
+
+    def test_wide_header_paths(self: Self) -> None:
+        def masked(path: str) -> bytearray:
+            return compare.mask_paths((path + '\0').encode('utf-16le'))
+
+        expected = masked(r'C:\one\src\shared\a.h')
+        self.assertEqual(expected, masked(r'W:\two\src\shared\a.h'))
+        self.assertNotEqual(expected, masked(r'C:\one\src\shared\b.h'))
+        self.assertNotEqual(masked(r'C:\a\app.txt'), masked(r'W:\b\app.txt'))
+
     def test_rich_padding(self: Self) -> None:
         """Check variable Rich padding and preserve section offsets.
 

@@ -3,16 +3,45 @@
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Self
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 with patch.object(sys, 'path', sys.path.copy()):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
-    from packages import CATALOG, Archive, packages
+    from packages import CATALOG, Archive, download, packages
 
 
 class CatalogTests(unittest.TestCase):
     """Check the manifest independently of any installed toolchain."""
+
+    def test_winpty_payloads(self: Self) -> None:
+        items = list(packages('winpty'))
+        self.assertEqual(len({name for name, *_ in items}), len(items))
+        self.assertTrue(any(name.endswith('.cab') for name, *_ in items))
+        for name, url, _, _ in items:
+            self.assertIn(Path(name).suffix, {'.cab', '.msi'})
+            if '.iso' in url:
+                self.assertRegex(url, r'\.iso#bytes=\d+-\d+$')
+
+    def test_crt_range(self: Self) -> None:
+        url = 'https://example.org/disk#bytes=4-7'
+        with (
+            TemporaryDirectory() as temp,
+            patch('urllib.request.urlopen') as request,
+        ):
+            dest = Path(temp) / 'crt.cab'
+            response = request.return_value.__enter__.return_value
+            response.read.side_effect = [b'MSCF', b'']
+            for status, span in ((200, ''), (206, 'bytes 0-3/10')):
+                response.status = status
+                response.headers = {'Content-Range': span}
+                with self.assertRaises(ValueError):
+                    download(url, 'crt', dest, Mock())
+            response.status = 206
+            response.headers = {'Content-Range': 'bytes 4-7/10'}
+            download(url, 'crt', dest, Mock())
+            self.assertEqual(dest.read_bytes(), b'MSCF')
 
     def test_archive_fields(self: Self) -> None:
         """Expand package placeholders and keep installation paths separate.

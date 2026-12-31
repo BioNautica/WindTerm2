@@ -101,3 +101,15 @@ class MakeTests(unittest.TestCase):
         self.requirements.write_text('--no-index\nmissing-package==1\n')
         self.assertNotEqual(self.invoke(0).returncode, 0)
         self.assertFalse(ran.exists())
+
+    def test_winpty_without_nmake(self: Self) -> None:
+        """The portable build needs only the Python standard library."""
+        (self.root / 'tools/windows.py').write_text(
+            'import sys\nprint(sys.argv[1:])\n'
+        )
+        result = subprocess.run(
+            ['cmd.exe', '/d', '/c', 'make.cmd', 'winpty', 'two words'],
+            cwd=self.root, capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(result.stdout.strip(), "['winpty', 'two words']")
+        self.assertFalse((self.root / '.toolchain').exists())

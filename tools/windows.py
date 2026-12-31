@@ -16,6 +16,7 @@ from typing import Self, TypeAlias, TypedDict
 
 import qt
 import vdrive
+import winptyvc
 import zlibvc
 from packages import (
     PATHS,
@@ -25,6 +26,7 @@ from packages import (
     TOOLS,
     VC,
     Package,
+    activate_msvc,
     install,
     packages,
 )
@@ -352,17 +354,7 @@ def activate(progress: Progress) -> None:
     """
     progress.log('Setting up MSVC x64 and Windows SDK ' + SDK)
     require_toolchain()
-    for flag in (
-        'CL', '_CL_', 'LINK', '_LINK_', 'CFLAGS', 'CXXFLAGS', 'LDFLAGS',
-        'MAKEFLAGS', 'MFLAGS',
-    ):
-        os.environ.pop(flag, None)
-    os.environ.update(
-        PATH=os.pathsep.join(map(str, BIN_DIRS + [os.environ['PATH']])),
-        INCLUDE=os.pathsep.join(map(str, INCLUDE_DIRS)),
-        LIB=os.pathsep.join(map(str, LIB_DIRS)),
-        VCToolsInstallDir=str(VC) + '\\',
-    )
+    activate_msvc(VC, BIN_DIRS, INCLUDE_DIRS, LIB_DIRS)
     progress.run(MSVC_BIN / 'cl.exe')
     progress.run(CMAKE_BIN / 'cmake.exe', '--version')
     progress.run(NINJA_BIN / 'ninja.exe', '--version')
@@ -618,7 +610,7 @@ def main() -> None:
     parser.add_argument(
         'action',
         choices=['toolchain', 'setup', 'vscode', 'check', 'shell', 'qt',
-                 'submodules', 'zlib'],
+                 'submodules', 'zlib', 'winpty'],
         nargs='?',
         default='setup',
     )
@@ -642,6 +634,7 @@ def main() -> None:
         'submodules': [checkout_submodules],
         'qt': [activate, *qt_jobs],
         'zlib': [activate, zlibvc.build, zlibvc.check],
+        'winpty': [winptyvc.prepare, winptyvc.build, winptyvc.check],
         'check': [activate, check_toolchain, qt.check_tools, qt.check,
                   zlibvc.check],
         'vscode': [configure_vscode],

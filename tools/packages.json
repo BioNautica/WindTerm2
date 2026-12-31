@@ -147,5 +147,210 @@
       "sha256": "692646105b0f5e058198a852dc52a48f1cebcaf676d63bbdeae12f4eaee9bf5c",
       "folder": "strawberry"
     }
+  ],
+  "winpty": [
+    {
+      "name": "VC_CRT.Headers.msi",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/VC_CRT.Headers.msi",
+      "sha256": "5178b1ba276add766d3c61f08f0925cbf51355c977ac319cec642d29db37bf42",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_CRT.Headers.cab1.cab",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/cab1.cab",
+      "sha256": "4aec8c7ae772d03bac02ddcc768a7935ed416d524a006b1b77ecfa78a3eafedd",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_CRT.X64.Desktop.msi",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/VC_CRT.X64.Desktop.msi",
+      "sha256": "53d25eb50e9ed535e71e0b342a5e9b9dcc221561949074b0d224608366237264",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_CRT.X64.Desktop.cab1.cab",
+      "version": "14.0.24210",
+      "url": "https://download.microsoft.com/download/b/e/d/bedddfc4-55f4-4748-90a8-ffe38a40e89f/vs2015.3.com_enu.iso#bytes=6200385536-6245727547",
+      "sha256": "101266451d81864bfa142e66acb17e25ef874378cabd98fc9ddf30f30d8a60cf",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_CRT.X64.Store.msi",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/VC_CRT.X64.Store.msi",
+      "sha256": "0d9ab87822e37c1dce26ed172fa7ba2fa2084d57759121c1f5b74797c7975b13",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_CRT.X64.Store.cab1.cab",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/cab1.cab",
+      "sha256": "3fa5ad7dcc125ee1822206fd91ae3bc401ba4ac4e47c9b084fdf46c0ed50a69b",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_Tools.X64.Base.msi",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/VC_Tools.X64.Base.msi",
+      "sha256": "ae3e799f1d03cdd5a48a4be0ee7f432fd6732532a2dfaffee60d375f00fab9ed",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_Tools.X64.Base.cab1.cab",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/cab1.cab",
+      "sha256": "a2f2b39bfc4ca82d17261421622e28f2d19cdfeadcacefbc66f5e2903d5f03fa",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_Tools.X64.Base.Res.msi",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/VC_Tools.X64.Base.Res.msi",
+      "sha256": "8b94657b767c3069e0958b0590c92dd964aedb68d44837fe5e84de5df723e221",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_Tools.X64.Base.Res.cab1.cab",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/cab1.cab",
+      "sha256": "93ea4e0c954d92a2c9a250b113855aa79f35457f497d006f58c276423d9e88b2",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_Tools.X64.Nat.msi",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/VC_Tools.X64.Nat.msi",
+      "sha256": "bf67c70b7dbdc094f32db6ff6e769037feeac96bd416c8f557a27f52a06eaac0",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_Tools.X64.Nat.cab1.cab",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/cab1.cab",
+      "sha256": "ad72e4c65976be9d5c7ef08679b95eae4903c4051a700d1b61127b17aa340135",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_Tools.X64.Nat.Res.msi",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/VC_Tools.X64.Nat.Res.msi",
+      "sha256": "217f289b38eabc91ce03bf774fa69d91ced96b7b165f6920cc5be43971e11fd2",
+      "folder": "winpty"
+    },
+    {
+      "name": "VC_Tools.X64.Nat.Res.cab1.cab",
+      "version": "14.0.24247",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f201226a-54ad-4c5b-b665-49d12a86a848/{sha256}/cab1.cab",
+      "sha256": "04bc1eee812b2f0205236d333fa1f8cec548a5c928a30bf5e698d8224142f619",
+      "folder": "winpty"
+    },
+    {
+      "name": "Universal CRT Headers Libraries and Sources-x86_en-us.msi",
+      "version": "10.0.10240.0",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/fb762014-2a36-4840-8a24-7ff61d1ee019/975874342d151b32b3f4e0eac90db7c8/universal%20crt%20headers%20libraries%20and%20sources-x86_en-us.msi",
+      "sha256": "54448641eef058318b540188245a62982f97ccc462c0c1c1cf3c6d771e26f214",
+      "folder": "winpty"
+    },
+    {
+      "name": "a1e2a83aa8a71c48c742eeaff6e71928.cab",
+      "version": "10.0.10240.0",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/7d9e4bde-cfb6-4a65-9cf1-8c013670a545/c1b2fdd6a1d50f343b8ed11484250233/a1e2a83aa8a71c48c742eeaff6e71928.cab",
+      "sha256": "c777aea86b4126c90b7ae9017a2bf753f57b9dd450761db7d312d5bd8f5874fa",
+      "folder": "winpty"
+    },
+    {
+      "name": "b2f03f34ff83ec013b9e45c7cd8e8a73.cab",
+      "version": "10.0.10240.0",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/4a925113-4714-47d1-8e22-1d149bb57d9f/6d97f0ae0c61820e66c6ac988de5f096/b2f03f34ff83ec013b9e45c7cd8e8a73.cab",
+      "sha256": "d0edd2447f7314f283f61b3db56eb65e01ca2b6f24bd4be52aaa285466fbc1ff",
+      "folder": "winpty"
+    },
+    {
+      "name": "Windows Software Development Kit-x86_en-us.msi",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/58aa9eb5-67dc-4042-a430-ff194093c61e/9a2ee24402fc51c60335df1583e6f4e2/windows%20software%20development%20kit-x86_en-us.msi",
+      "sha256": "8132287ac37a92ae0d57171a346bfd7d930cce449f4320c63925cc950d56195f",
+      "folder": "winpty"
+    },
+    {
+      "name": "07a57cdb41ba28cced14005f087267be.cab",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/828e871a-2df5-4afd-bff3-23b24a930daa/bab918b87ae4e94d36eed9626656f21f/07a57cdb41ba28cced14005f087267be.cab",
+      "sha256": "b1e5e9b6cfd3a8357d0a2cd9f2ee27b272504ff14f3d294d1988877fd5838ee3",
+      "folder": "winpty"
+    },
+    {
+      "name": "2e876dd22fa5e6785f137e3422dd50ec.cab",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/8cf18971-a0c3-481d-8b89-7efadf58f260/66b347d1b82f8128c2cd67927e1e7485/2e876dd22fa5e6785f137e3422dd50ec.cab",
+      "sha256": "4bc1d0271820e0e739cf953892f6c03ec0acc7d7fd03ada2563086f6314a3d91",
+      "folder": "winpty"
+    },
+    {
+      "name": "4fe4c8b88812f5339018c0eef95acdb9.cab",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/828e871a-2df5-4afd-bff3-23b24a930daa/4bec81279968ba733312a8f647d27b95/4fe4c8b88812f5339018c0eef95acdb9.cab",
+      "sha256": "8e243ea342eadf140ad0f6782a9cffb1ba81a62481d8835e371620a1007c1895",
+      "folder": "winpty"
+    },
+    {
+      "name": "58314d0646d7e1a25e97c902166c3155.cab",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/596a17e4-2861-4a13-8456-259b9833a610/898a4b71ede8c4eb62cdb7d1c709c72b/58314d0646d7e1a25e97c902166c3155.cab",
+      "sha256": "828aa8dab849fa5da7741aaec3093f5f6d4c9921cc175790f6de8271f8f467d6",
+      "folder": "winpty"
+    },
+    {
+      "name": "e5950ce9ba509b3370ebf328742a5f45.cab",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/58aa9eb5-67dc-4042-a430-ff194093c61e/6ef899c516253a3f73a929c7b3eed53e/e5950ce9ba509b3370ebf328742a5f45.cab",
+      "sha256": "4fb2e4a94a3d6a5a7beacb1a0091360fb820b44c3a57c8fce1944967bcb881d1",
+      "folder": "winpty"
+    },
+    {
+      "name": "Windows Software Development Kit for Windows Store Apps-x86_en-us.msi",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/0f9710c4-cece-4aa0-b3f5-1291753f4e3e/59f199a08bbba30849d217a84cbd5c61/windows%20software%20development%20kit%20for%20windows%20store%20apps-x86_en-us.msi",
+      "sha256": "d45a905ba7826901c1f3300acdab6a773f4ccc544c944f82bc04216f74e94043",
+      "folder": "winpty"
+    },
+    {
+      "name": "69661e20556b3ca9456b946c2c881ddd.cab",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/b008ce2b-2fe2-4a3e-a66d-08793adfad88/386758ffabfdcae625116e46763ed215/69661e20556b3ca9456b946c2c881ddd.cab",
+      "sha256": "f057ddb342644fbe11eb2da28486365093b330506a9f214277106d053f652160",
+      "folder": "winpty"
+    },
+    {
+      "name": "766c0ffd568bbb31bf7fb6793383e24a.cab",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/b008ce2b-2fe2-4a3e-a66d-08793adfad88/e6d29cba54e1b0c3c3d315b7c5915d7f/766c0ffd568bbb31bf7fb6793383e24a.cab",
+      "sha256": "328ce223f8ef5eeda1ecdddcf19f00488d91ec46945bba67c07e3fd6a09e5258",
+      "folder": "winpty"
+    },
+    {
+      "name": "8125ee239710f33ea485965f76fae646.cab",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/b008ce2b-2fe2-4a3e-a66d-08793adfad88/5d0dffcfd398de7eddf52f24b5ca1743/8125ee239710f33ea485965f76fae646.cab",
+      "sha256": "2951dc95c144bc9f58ac9a6f725e501396d72d8bc6f5a37be2de70961f264703",
+      "folder": "winpty"
+    },
+    {
+      "name": "c1c7e442409c0adbf81ae43aa0e4351f.cab",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/b008ce2b-2fe2-4a3e-a66d-08793adfad88/acce25fd2d738114c9a457ae46e0e163/c1c7e442409c0adbf81ae43aa0e4351f.cab",
+      "sha256": "736d6c6073a1d3cc7de5b54c00b76872de24988d680bb227b83b8c3cf10d968b",
+      "folder": "winpty"
+    },
+    {
+      "name": "f9b24c8280986c0683fbceca5326d806.cab",
+      "version": "8.1",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/f05b508b-a4d7-4d55-89f4-bfeaa5d4f2c6/3a58974e23775218d7144d556a48d0d7/f9b24c8280986c0683fbceca5326d806.cab",
+      "sha256": "fa09ec7eb965ce0e65072630b311126b9fa3f2c2bf20642cbd127a03364452ce",
+      "folder": "winpty"
+    }
   ]
 }
