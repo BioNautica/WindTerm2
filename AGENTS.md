@@ -1,6 +1,6 @@
 # WindTerm2
 
-WindTerm2 reconstructs WindTerm 2.7.0. Preserve the original behavior and Application Binary Interface. A successful build proves only that the code compiles and links.
+WindTerm2 reconstructs WindTerm 2.7.0. The goal is readable, maintainable source that builds independently, preserves behavior and the application binary interface (ABI), and reproduces the shipped files byte for byte after agreed metadata exclusions. A successful build proves only that the code compiles and links.
 
 ## Human Responsibility
 
@@ -17,7 +17,13 @@ AI assistance is encouraged for analysis, implementation, testing, and review. C
 
 ## Reverse Engineering Guidelines
 
-Reverse-engineer only WindTerm's own code. For public third-party libraries, identify the version from release evidence and use the pinned upstream source. Preserve documented WindTerm patches. Replace existing transcriptions of library internals with upstream code instead of extending them.
+### Establish the baseline
+
+- Record the reference file, architecture, and SHA-256. Match the disassembly database to that hash and any PDB to the image's GUID and age. Cite the module and RVA for observations.
+- Reverse-engineer only WindTerm's own code, including its integration and extensions. For public libraries, check the shipped version against the pinned upstream commit, published patches, and embedded version strings or build paths. Record conflicts before changing the baseline.
+- Reuse upstream source and preserve documented WindTerm patches. Replace transcribed library internals with upstream code. Attribute a difference to a private modification only when the evidence rules out upstream and build differences.
+
+### Assess the evidence
 
 Distinguish three levels of evidence for function semantics, structure layouts, calling conventions, and ownership:
 
@@ -27,7 +33,21 @@ Distinguish three levels of evidence for function semantics, structure layouts, 
 
 For example, a four-byte load at offset `0x20` establishes the access width and offset. It does not establish the field's name, signedness, or purpose.
 
-Treat decompiler output as a starting point. Check callers, callees, and data accesses before assigning types or changing signatures. Never add a stub, invent a return value, force a cast, remove a branch, or change a layout just to make a build pass. If a fix depends on an unresolved assumption, stop that part of the work and report it.
+### Read the assembly
+
+- Resolve conflicts in favor of the original bytes and decoded instructions. Check call sites and object accesses before accepting decompiler types, parameters, or control flow.
+- Establish each function's extent independently in both builds. On x64, cross-check `.pdata`, symbols, control flow, and adjacent entries. Follow shared exits, tail calls, cold blocks, and cleanup paths. The first `ret` may end only one path. Leave uncertain boundaries unverified.
+- Check operand width, sign extension, branch conditions, and units together. For a 32-bit unsigned `n`, `n - 1 > 0x0fffffff` rejects zero and values above `0x10000000` (256 MiB). Test zero, the limit, and the next value.
+- Trace a field through initialization, reads, writes, and cleanup across functions. Confirm size, alignment, offsets, and ownership before rebuilding dependent logic. Use `sizeof` and `offsetof` checks where applicable.
+
+## Source Reconstruction
+
+- Recover shared types, calling conventions, and helper contracts first. Trace each return value from the branch that produces it to the callers that consume it. Verify side effects and state transitions as well as return values.
+- Exercise partial reads, retries, EOF, invalid lengths, allocation failures, and cleanup where applicable. For a resumed read, check which bytes survive a retry and when the state resets. Compare the same input sequence against the original when possible.
+- Preserve call order, branch order, temporary lifetimes, and repeated field loads where the evidence supports them. Inspect macro expansion for repeated evaluation. Use register lifetimes and stack frames to test hypotheses about the source; several expressions can produce the same instructions.
+- Recover Qt declarations, signals, slots, and properties. Let `moc` and the compiler generate metadata, template instances, and special members. Keep test harnesses separate from recovered application code.
+- Defer renaming, helper extraction, and other cleanup that can change inlining or link order. Label inferred internal names as such, even when they reproduce the layout.
+- Never invent a return value, add a stub, force a cast, remove a branch, or change a layout just to make a build pass. If a fix depends on an unresolved assumption, stop that part of the work and report it.
 
 ## Build and Dependencies
 
@@ -37,12 +57,21 @@ Treat decompiler output as a starting point. Check callers, callees, and data ac
 
 ## Binary Equivalence
 
-Aim for byte-identical output after justified build metadata exclusions. Keep the shipped files unchanged. Record the reference version, architecture, and build configuration. Distinguish the original toolchain from the one used for the rebuild.
+### Diagnose differences in batches
 
-1. Run `python -B tools/compare.py <reference> <rebuilt> --sections`. Report raw equality, masked equality, and the remaining differences by section.
-2. Check source revisions, compiler and linker flags, input order, libraries, and build paths before changing the implementation.
-3. Explain each additional exclusion. Test that nearby code and data changes remain detectable. Never patch the output, copy bytes from the reference, or widen a mask to hide an unexplained difference.
-4. Report any use of `--ignore-signature` or `--normalize-msvc-rtti`. Verify raw `.text` separately before claiming identical machine code. A section match alone does not establish whole-file equivalence.
+1. Record the original and rebuild configurations separately: compiler and linker builds, SDK, CRT, dependencies, defines, packing, optimization, inlining, function folding, input order, and paths. For `/GL` objects, compare machine code after the `/LTCG` link.
+2. Map corresponding functions by symbol, call relationships, and data references. Record both sizes and the first differing instruction. Group differences by cause. Equal lengths or instruction counts alone establish no match.
+3. Fix missing behavior and shared layout or signature errors before tuning individual functions. Then check inlining, control flow, register allocation, and instruction scheduling. Change one build variable at a time to isolate its effect.
+4. Locate the first layout shift before editing later functions. A single size change can move otherwise identical bodies and alter relative calls, `.rdata`, `.pdata`, and `.reloc`. Check object order, alignment, symbol order, and folding.
+5. Build each related batch once. Run independent checks in parallel on those same artifacts. Record regressions, unmatched functions, and remaining differences. Mark subsequent edits unverified until rebuilt and retested.
+
+### Report what was measured
+
+Report ABI and export coverage, behavioral tests, normalized instruction matches, raw function bytes, and whole-file comparisons separately. Give counts and denominators for each metric. Identify any normalized operands and verify their targets. Exclude upstream library code from WindTerm reconstruction counts.
+
+- Run `python -B tools/compare.py <reference> <rebuilt> --sections`. Report raw equality, masked equality, and remaining differences by section. Verify raw `.text` separately before claiming identical machine code.
+- Explain each exclusion and disclose any use of `--ignore-signature` or `--normalize-msvc-rtti`. Test that nearby code and data changes remain detectable.
+- Keep reference files unchanged. Never patch the output, copy machine code from the reference, fabricate padding or data, or widen a mask to hide a mismatch. Claim whole-file equivalence only when the complete masked files match.
 
 ## DCO
 
